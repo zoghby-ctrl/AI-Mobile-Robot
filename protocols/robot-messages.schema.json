@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Embodied Local-AI Robot command",
+  "type": "object",
+  "required": ["version", "seq", "timestamp_ms", "expires_ms", "action"],
+  "properties": {
+    "version": { "const": 1 },
+    "seq": { "type": "integer", "minimum": 0 },
+    "timestamp_ms": { "type": "integer", "minimum": 0 },
+    "expires_ms": { "type": "integer", "minimum": 1, "maximum": 2000 },
+    "action": {
+      "type": "string",
+      "enum": ["stop", "move", "turn", "look", "gesture", "speak", "set_emotion"]
+    },
+    "linear_mps": { "type": "number", "minimum": -0.25, "maximum": 0.25 },
+    "angular_rps": { "type": "number", "minimum": -0.8, "maximum": 0.8 },
+    "pan_deg": { "type": "number", "minimum": -60, "maximum": 60 },
+    "tilt_deg": { "type": "number", "minimum": -30, "maximum": 30 },
+    "gesture": { "type": "string", "enum": ["wave", "greeting", "point", "none"] },
+    "emotion": { "type": "string", "enum": ["idle", "happy", "thinking", "confused", "alert", "sad"] },
+    "text": { "type": "string", "maxLength": 240 },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+  },
+  "additionalProperties": false
+}

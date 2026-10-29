@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+.venv/
+venv/
+*.py[cod]
+.pytest_cache/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets.*
+credentials.json
+
+# Model weights, recordings, and generated media
+*.pt
+*.onnx
+*.engine
+models/
+recordings/
+private-media/
+
+# ESP32 / PlatformIO / Arduino build outputs
+.pio/
+build/
+dist/
+*.bin
+*.elf
+*.map
+.vscode/
+*.log
+
+# OS/editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini

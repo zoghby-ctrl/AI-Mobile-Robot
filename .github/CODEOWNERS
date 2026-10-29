@@ -1,0 +1,6 @@
+# Add real GitHub usernames after the team roster is confirmed.
+# Example patterns (uncomment and replace the names before relying on this file):
+# /protocols/ @project-lead @firmware-owner @agent-owner
+# /firmware/ @project-lead @firmware-owner
+# /pc/agent/ @project-lead @agent-owner
+# /docs/ @project-lead

@@ -1,0 +1,4 @@
+# OPTIONAL. Only for --source clip / --source webcam / --window.
+# The synthetic demo, tests and status output need nothing beyond the Python standard library.
+# Scoped to pc/vision on purpose; do not add this to a repo-wide requirements file.
+opencv-python>=4.8

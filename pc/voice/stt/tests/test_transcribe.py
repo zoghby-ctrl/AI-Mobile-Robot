@@ -128,6 +128,41 @@ def test_typed_fallback_on_empty_result(fx, fake):
     assert r["text"] == "لف يمين"
 
 
+# regressions from review on #33
+
+@pytest.mark.parametrize("name,msg", [
+    ("truncated_1byte.wav", "Truncated WAV"),
+    ("truncated_frame.wav", "Truncated WAV"),
+    ("zero_rate.wav", "Invalid sample rate 0"),
+])
+def test_broken_header_or_payload(fx, fake, name, msg):
+    with pytest.raises(AudioInputError, match=msg):
+        transcribe_wav(fx / name, backend=fake)
+    assert fake.calls == []
+
+
+@pytest.mark.parametrize("name", ["truncated_1byte.wav", "truncated_frame.wav", "zero_rate.wav"])
+def test_cli_readable_error(fx, name, capsys):
+    from stt.__main__ import main
+    code = main(["transcribe", str(fx / name), "--backend", "fake"])
+    err = capsys.readouterr().err
+    assert code == 1
+    assert err.startswith("error: ")
+    assert "Traceback" not in err and len(err.strip().splitlines()) == 1
+
+
+@pytest.mark.parametrize("name", ["truncated_1byte.wav", "truncated_frame.wav", "zero_rate.wav"])
+def test_cli_typed_fallback_still_asks(fx, name, monkeypatch, capsys):
+    from stt.__main__ import main
+    asked = []
+    monkeypatch.setattr("builtins.input", lambda p: asked.append(p) or "اقف")
+    code = main(["transcribe", str(fx / name), "--backend", "fake", "--typed-fallback"])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert asked and asked[0].startswith("Voice input failed")
+    assert '"text": "اقف"' in out
+
+
 def test_typed_fallback_not_used_when_voice_works(fx, fake):
     def boom(_p):
         raise AssertionError("should not ask for typing")

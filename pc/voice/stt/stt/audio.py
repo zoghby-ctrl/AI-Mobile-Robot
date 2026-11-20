@@ -36,6 +36,22 @@ def load_wav(path):
             width = wf.getsampwidth()
             rate = wf.getframerate()
             n_frames = wf.getnframes()
+
+            # check the header before reading any audio data
+            if rate <= 0:
+                raise AudioInputError(f"Invalid sample rate {rate} Hz in {p.name}")
+            if channels <= 0:
+                raise AudioInputError(f"Invalid channel count {channels} in {p.name}")
+            if width not in (1, 2, 3, 4):
+                raise AudioInputError(f"Unsupported sample width {width} bytes in {p.name}")
+            if n_frames == 0:
+                raise AudioInputError(f"WAV file has no audio frames: {p.name}")
+            duration = n_frames / float(rate)
+            if duration > MAX_SECONDS:
+                raise AudioInputError(
+                    f"Clip is {duration:.1f}s long, the limit is {MAX_SECONDS:.0f}s"
+                )
+
             raw = wf.readframes(n_frames)
     except (wave.Error, EOFError) as e:
         # the wave module only reads uncompressed PCM, so MP3/OGG/float WAVs
@@ -45,13 +61,12 @@ def load_wav(path):
             "Expected an uncompressed PCM .wav file."
         ) from e
 
-    if n_frames == 0 or not raw:
-        raise AudioInputError(f"WAV file has no audio frames: {p.name}")
-
-    duration = n_frames / float(rate)
-    if duration > MAX_SECONDS:
+    # the header promises n_frames; if the file was cut short we get fewer bytes
+    expected = n_frames * channels * width
+    if len(raw) != expected:
         raise AudioInputError(
-            f"Clip is {duration:.1f}s long, the limit is {MAX_SECONDS:.0f}s"
+            f"Truncated WAV {p.name}: header says {expected} bytes of audio, "
+            f"file has {len(raw)}"
         )
 
     samples = _to_int16(raw, width)

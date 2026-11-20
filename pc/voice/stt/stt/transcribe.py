@@ -45,7 +45,7 @@ def transcribe_wav(path, backend=None):
     return {"text": text, "latency_ms": latency_ms}
 
 
-def transcribe_or_type(path, backend=None, typed_fallback=False, input_fn=input):
+def transcribe_or_type(path, backend=None, typed_fallback=False, input_fn=None):
     """Same as transcribe_wav, but when typed_fallback is on, any failure or
     empty result drops to typed input so the robot demo can keep going.
 
@@ -66,6 +66,8 @@ def transcribe_or_type(path, backend=None, typed_fallback=False, input_fn=input)
     elif not typed_fallback:
         raise STTError("No audio given and typed fallback is off")
 
+    if input_fn is None:
+        input_fn = input
     prompt = "Type the command"
     if reason:
         prompt = f"Voice input failed ({reason}). Type the command"

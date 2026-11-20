@@ -7,6 +7,7 @@ to its Egyptian Arabic sentence from stt/examples.py.
     python scripts/make_fixtures.py
 """
 
+import struct
 import sys
 import wave
 from pathlib import Path
@@ -75,6 +76,17 @@ def make_all(out_dir):
         wf.setframerate(RATE)
     made.append(write_wav(out / "too_long.wav", np.zeros(RATE * 20, dtype=np.int16) + 1000))
     made += [out / "empty.wav", out / "not_audio.wav", out / "fake.mp3", out / "no_frames.wav"]
+
+    # truncated / bad-header WAVs, all built from a valid clip
+    good = write_wav(out / "_base.wav", tone(seconds=0.5)).read_bytes()
+    (out / "_base.wav").unlink()
+    (out / "truncated_1byte.wav").write_bytes(good[:-1])     # half a sample missing
+    (out / "truncated_frame.wav").write_bytes(good[:-2])     # one full frame missing
+    zero = bytearray(good)
+    zero[24:28] = struct.pack("<I", 0)                       # sample rate
+    zero[28:32] = struct.pack("<I", 0)                       # byte rate
+    (out / "zero_rate.wav").write_bytes(bytes(zero))
+    made += [out / "truncated_1byte.wav", out / "truncated_frame.wav", out / "zero_rate.wav"]
     return made
 
 

@@ -1,0 +1,8 @@
+# Build directory and generated output – keep out of Git
+build/
+out/
+out2/
+test_out/
+*.pbm
+*.gif
+gesture_timeline.txt

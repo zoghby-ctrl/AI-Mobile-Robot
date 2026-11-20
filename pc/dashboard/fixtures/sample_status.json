@@ -1,0 +1,13 @@
+{
+  "_comment": "SAMPLE DATA ONLY. Frames the dashboard cycles through in --mode sample. Not produced by any robot or simulator.",
+  "frame_seconds": 3,
+  "frames": [
+    {"label": "idle at startup", "status": {"simulated": true, "heartbeat_ok": false, "moving": false, "linear_mps": 0.0, "angular_rps": 0.0, "last_action": null, "last_seq": null, "emotion": "idle"}},
+    {"label": "heartbeat ok, move", "status": {"simulated": true, "heartbeat_ok": true, "moving": true, "linear_mps": 0.3, "angular_rps": 0.0, "last_action": "move", "last_seq": 1, "emotion": "idle"}},
+    {"label": "turn", "status": {"simulated": true, "heartbeat_ok": true, "moving": true, "linear_mps": 0.0, "angular_rps": 0.5, "last_action": "turn", "last_seq": 2, "emotion": "idle"}},
+    {"label": "wave gesture", "status": {"simulated": true, "heartbeat_ok": true, "moving": false, "linear_mps": 0.0, "angular_rps": 0.0, "last_action": "gesture", "last_seq": 3, "emotion": "idle"}},
+    {"label": "heartbeat lost: speeds forced to zero", "status": {"simulated": true, "heartbeat_ok": false, "moving": false, "linear_mps": 0.0, "angular_rps": 0.0, "last_action": "move", "last_seq": 3, "emotion": "idle"}},
+    {"label": "simulated connection loss", "disconnect": true},
+    {"label": "simulated invalid response", "raw_invalid": {"simulated": true, "heartbeat_ok": "yes"}}
+  ]
+}

@@ -91,9 +91,17 @@ SYSTEM = (
     "Don't claim that you executed an action or measured anything on the hardware. "
     "Don't invent project details. Answer uncertain questions honestly. "
     "Use words Egyptians say in everyday speech, like عشان، ده، كده، بنعمل، ولما، مش. "
-    "Avoid formal phrases like عندما، لذلك، إنّ، يتعيّن. Answer the question directly."
+    "Avoid formal phrases like عندما، لذلك، إنّ، يتعيّن. Answer directly and avoid repeated words. "
+    "Example: لو الواي فاي فصل، المتحكم نفسه بيوقف العجل بعد حوالي ثانية. "
+    "ولما الاتصال يرجع، الروبوت بيستنى أمر جديد."
 )
-MODEL_OPTIONS = {"num_ctx": 2048, "num_predict": 112, "temperature": 0.25}
+MODEL_OPTIONS = {
+    "num_ctx": 2048,
+    "num_predict": 112,
+    "temperature": 0.2,
+    "repeat_penalty": 1.15,
+    "repeat_last_n": 96,
+}
 
 
 def offline_answer(question):

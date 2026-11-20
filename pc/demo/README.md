@@ -1,4 +1,4 @@
-# Interactive Mobile Robot · software rehearsal
+# Robot Lab · Egyptian Arabic demo
 
 Run from the repository root with Python 3.11 or later.
 
@@ -6,29 +6,36 @@ Run from the repository root with Python 3.11 or later.
 python -m pc.demo --open
 ```
 
-The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open while you rehearse. Press Ctrl+C to stop the server. Use `--port 8010` if the default port is busy. The default mode needs only Python and a browser.
+The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open while you rehearse. Press Ctrl+C to stop the server. Use `--port 8010` if the default port is busy. Python and a browser are enough to run the simulator and the offline replies.
 
-## One minute rehearsal
+## What we'll show
 
-| Show | What you should see |
+| Say or do | What the audience sees |
 | --- | --- |
-| Send `لوّح بإيدك` or `ابتسم` | The robot waves or changes its expression. The screen shows the accepted command. |
-| Ask `ليه بتستخدم اللابتوب؟` then try a question of your own | The offline mode uses project facts and admits when it lacks an answer. A question never sends a robot command. |
-| Enable **Simulate chat timeout** and ask a question | An Egyptian Arabic fallback appears. Heartbeat monitoring continues. Turn the switch off to continue normally. |
-| Click **Rehearse link loss** | Simulated wheel speed goes to 0.12 m/s, then drops to zero about one second after the last heartbeat. |
-| Click **Reconnect** | Heartbeats return and the wheels stay stopped. The **Stop** button also cancels simulated drive immediately, even if the heartbeat is paused. |
+| Use the mic and say `حرك إيدك`. Review the transcript and send it. | The simulated robot moves its arm. You can type the same phrase if the mic is unavailable. |
+| Say or type `اتحرك`. | The simulated wheels move briefly and then stop. The movement comes from a fixed command with a short expiry. |
+| Ask `لو هنعرض الروبوت في مكان ضيق، نبدأ بإيه وليه؟`. Then ask `طب ولو الواي فاي فصل؟`. | With the local model ready, the robot answers the questions in text. The screen shows the reply source so the audience can tell when the model answered and when an offline reply was used. |
+| Run the connection-loss rehearsal and reconnect. | The simulated wheels stop about a second after the last heartbeat. Reconnecting keeps the wheels stopped. |
 
-**What to say:** “The laptop turns a short command into an approved robot action. Questions go to a separate chat path. The controller in this demo is simulated. If the connection goes quiet, the simulated controller stops the wheels on its own.”
+**What to say:** «هنتكلم مع الروبوت بالمصري. لو قلت له اتحرك، المحاكي ينفّذ حركة قصيرة. لو سألته ليه أو إزاي، الموديل يرد بالكلام. ولو إشارة المتابعة وقفت، المحاكي بيوقف العجل حتى لو الموديل لسه بيجهّز الرد.»
 
-## Optional local Q&A
+## Voice and local AI
 
-With Ollama running locally and a model already installed, restart the demo with:
+Try the mic and reply playback in the browser before presenting. Dictation uses the browser’s speech recognition in Egyptian Arabic (`ar-EG`). It needs permission, and some browsers send the audio to their recognition service. Read-aloud depends on having an Egyptian Arabic voice available. Visitors can type if speech is unavailable.
+
+With Ollama running on the same laptop and a model already installed, start the demo with:
 
 ```powershell
-python -m pc.demo --open --ollama-model qwen3:4b
+python -m pc.demo --open --ollama-model qwen3:4b-instruct-2507-q4_K_M
 ```
 
-Use the actual model name from your machine. The browser labels local model replies and reports their response time. If the model is unavailable, times out, or fails a basic Arabic response check, the demo displays a fallback. Dialect quality varies by model. The model never receives a command execution tool. Audio stays in the speech module work until the adapters are ready.
+Use the actual tag from `ollama list` and add `--ollama-port` if your local server uses a different port. The tested Qwen tag answered an open question and a follow-up in about two seconds each after warming up. Dialect quality varied. Before presenting, check that the interface shows a local model reply and ask a fresh question. Model replies are separate from the small set of approved motion inputs. If the model is unavailable, times out, or fails a basic response check, the interface labels the fallback. The browser speech features are separate from the robot’s speech hardware in #26 and #27.
+
+## Where to run it
+
+Run the full demo on the team laptop for the presentation. The browser connects to the Python server on the same laptop, and Python calls local Ollama for open-ended questions. Each teammate can clone the private repo and run their own copy. Rehearse on the actual presentation laptop, including its microphone and speakers.
+
+GitHub stores and reviews the code. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) can later host a separate project overview, screenshots, and a recording. Pages serves static files, so the Python API and local model stay on the laptop for the live demo.
 
 ## Team integration
 

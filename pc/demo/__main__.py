@@ -20,6 +20,25 @@ ASSETS = {
     "/demo.js": ("demo.js", "application/javascript; charset=utf-8"),
 }
 MAX_TEXT_LENGTH = 200
+MAX_HISTORY_TURNS = 4
+MAX_HISTORY_LENGTH = 400
+
+
+def read_history(data):
+    history = data.get("history", [])
+    if not isinstance(history, list) or len(history) > MAX_HISTORY_TURNS:
+        raise ValueError("Send at most four conversation messages.")
+    for turn in history:
+        if (
+            not isinstance(turn, dict)
+            or set(turn) != {"role", "content"}
+            or turn["role"] not in ("user", "assistant")
+            or not isinstance(turn["content"], str)
+            or not turn["content"].strip()
+            or len(turn["content"]) > MAX_HISTORY_LENGTH
+        ):
+            raise ValueError("Each conversation message needs a user or assistant role and 1 to 400 characters.")
+    return history
 
 
 class DemoHandler(BaseHTTPRequestHandler):
@@ -68,7 +87,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             raise ValueError("Expected application/json.")
         length = int(self.headers.get("Content-Length", "0"))
-        if not 1 <= length <= 4096:
+        if not 1 <= length <= 16384:
             raise ValueError("Request body is missing or too long.")
         self.connection.settimeout(2)
         try:
@@ -94,7 +113,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     raise ValueError(f"Enter between 1 and {MAX_TEXT_LENGTH} characters.")
                 if type(timeout) is not bool:
                     raise ValueError("simulate_timeout must be true or false.")
-                result = self.demo.ask(text.strip(), simulate_timeout=timeout)
+                result = self.demo.ask(text.strip(), simulate_timeout=timeout, history=read_history(data))
             elif self.path == "/api/stop":
                 result = self.demo.stop()
             elif self.path == "/api/link-loss":

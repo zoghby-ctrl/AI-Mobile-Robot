@@ -3,13 +3,14 @@
 from threading import Event, Lock, Thread
 import time
 
-from .interaction import classify
+from .interaction import DEMO_MOVE_MS, DEMO_SPEED_MPS, classify
 from .localhost import LocalServiceError
 
 
 HEARTBEAT_INTERVAL = 0.25
 TYPED_ACTIONS = {
     "stop": {}, "gesture": {"gesture": "wave"}, "set_emotion": {"emotion": "happy"},
+    "move": {"linear_mps": DEMO_SPEED_MPS},
 }
 
 
@@ -28,6 +29,8 @@ class DemoSession:
     def start(self):
         self._robot.heartbeat()
         self._worker.start()
+        if self._chat.model:
+            Thread(target=self._chat.warmup, name="demo-model-warmup", daemon=True).start()
 
     def close(self):
         self._closed.set()
@@ -49,24 +52,47 @@ class DemoSession:
             "heartbeat_paused": self._paused,
             "simulator_source": self._robot.source,
             "chat_mode": "ollama" if self._chat.model else "offline",
+            "model_state": self._chat.state,
         }
 
-    def ask(self, text, *, simulate_timeout=False):
+    def ask(self, text, *, simulate_timeout=False, history=()):
         intent = self._intent(text)
         kind = intent["kind"]
         if kind == "chat":
-            return {"kind": "chat", **self._chat.reply(text, simulate_timeout=simulate_timeout)}
+            return {
+                "kind": "chat",
+                **self._chat.reply(text, simulate_timeout=simulate_timeout, history=history),
+            }
         if kind == "command":
             action, args = intent["action"], intent["args"]
             if isinstance(action, str) and action in TYPED_ACTIONS and args == TYPED_ACTIONS[action]:
-                with self._command_lock:
-                    receipt = self._submit(action, args)
-                return {
-                    "kind": "command", "action": action,
-                    "text": intent["reply"] if receipt["accepted"] else "المحاكي ما نفذش الأمر.",
-                    **receipt,
-                }
-        return {"kind": "clarify", "text": intent["reply"] or "محتاج أمر أوضح."}
+                return self._run_intent(action, args, intent["reply"])
+        return {
+            "kind": "clarify", "text": intent["reply"] or "محتاج أمر أوضح.",
+            "trace": ["Checked the current phrase", "Sent no command to the simulator"],
+        }
+
+    def _run_intent(self, action, args, reply):
+        trace = ["Matched a supported command"]
+        if action == "move" and self._robot.source != "built-in":
+            return {
+                "kind": "command", "action": action,
+                "accepted": False, "reason": "built-in-preview-only",
+                "text": "الحركة بالكلام متاحة في المحاكي المدمج بس.",
+                "trace": [*trace, "Kept the motion preview on the built-in simulator"],
+            }
+        duration_ms = DEMO_MOVE_MS if action == "move" else 800
+        with self._command_lock:
+            receipt = self._submit(action, args, expires_ms=duration_ms)
+        trace.append("Received the simulator acknowledgment" if receipt["accepted"] else "Simulator rejected the command")
+        result = {
+            "kind": "command", "action": action,
+            "text": reply if receipt["accepted"] else "المحاكي ما نفذش الأمر.",
+            "trace": trace, **receipt,
+        }
+        if action == "move" and receipt["accepted"]:
+            result["duration_ms"] = duration_ms
+        return result
 
     def _submit(self, action, args, *, expires_ms=800):
         # Call with the command lock held. Stop does not need a status round trip

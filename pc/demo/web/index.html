@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1119">
+  <title>Interactive Mobile Robot | Software Rehearsal</title>
+  <link rel="stylesheet" href="/demo.css">
+  <script defer src="/demo.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell top-inner">
+      <span class="brand"><span class="brand-mark" aria-hidden="true"></span> Robot Lab</span>
+      <span class="top-note">Computer Architecture <span aria-hidden="true">/</span> Team demo</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">SOFTWARE REHEARSAL</p>
+        <h1 id="page-title">Interactive Mobile Robot</h1>
+        <p class="intro-note">Try an Egyptian Arabic command or question and watch the robot respond.</p>
+      </div>
+      <div class="mode-chip"><i aria-hidden="true"></i> Hardware offline · Simulation</div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel simulator" aria-labelledby="sim-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="sim-title">Robot simulator</h2>
+            <p id="source">Connecting to the laptop simulator</p>
+          </div>
+          <span id="heartbeat" class="status-chip" aria-live="polite">Connecting</span>
+        </div>
+
+        <div class="stage" id="stage">
+          <span class="stage-label" aria-hidden="true">FRONT VIEW</span>
+          <span class="stage-face" id="face-label">IDLE</span>
+          <div class="floor" aria-hidden="true"></div>
+          <div class="robot" aria-hidden="true">
+            <div class="rover-shadow"></div>
+            <div class="wheel wheel-back left"></div>
+            <div class="wheel wheel-back right"></div>
+            <div class="wheel wheel-front left"></div>
+            <div class="wheel wheel-front right"></div>
+            <div class="chassis"><span></span><span></span></div>
+            <div class="neck"></div>
+            <div class="arm arm-left"></div>
+            <div class="arm arm-right"></div>
+            <div class="torso">
+              <div class="torso-plate"><span></span><span></span><span></span></div>
+              <div class="torso-tag">R01</div>
+            </div>
+            <div class="head">
+              <div class="face">
+                <span class="eye eye-left"></span><span class="eye eye-right"></span>
+                <span class="mouth"></span>
+              </div>
+            </div>
+          </div>
+          <span id="motion-note" class="motion-note" aria-live="polite">Waiting for status</span>
+        </div>
+
+        <div class="telemetry" aria-label="Simulator telemetry">
+          <div><span>Drive state</span><strong id="drive-value">—</strong></div>
+          <div><span>Wheel speed</span><strong id="speed-value">—</strong></div>
+          <div><span>Last command</span><strong id="action-value">—</strong></div>
+        </div>
+        <div class="link-controls">
+          <button id="link-loss" type="button" class="button secondary">Rehearse link loss</button>
+          <button id="reconnect" type="button" class="button quiet" disabled>Reconnect</button>
+          <button id="stop" type="button" class="button stop">Stop</button>
+        </div>
+      </section>
+
+      <section class="panel interaction" aria-labelledby="interaction-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="interaction-title">Talk to the robot</h2>
+            <p>Egyptian Arabic · Typed input</p>
+          </div>
+          <span id="chat-mode" class="status-chip mode-tag">Offline replies</span>
+        </div>
+        <div class="quick" aria-label="Example inputs">
+          <button type="button" data-phrase="لوّح بإيدك" lang="ar" dir="rtl">لوّح بإيدك</button>
+          <button type="button" data-phrase="ابتسم" lang="ar" dir="rtl">ابتسم</button>
+          <button type="button" data-phrase="ليه بتستخدم اللابتوب؟" lang="ar" dir="rtl">ليه بتستخدم اللابتوب؟</button>
+        </div>
+        <div id="transcript" class="transcript" role="log" aria-label="Conversation" tabindex="0">
+          <article class="message incoming">
+            <span class="message-label">ROBOT</span>
+            <p lang="ar" dir="rtl">أهلاً! جرّب تقولي «لوّح بإيدك» أو اسألني عن المشروع.</p>
+          </article>
+        </div>
+
+        <div class="composer">
+          <form id="ask-form">
+            <label class="sr-only" for="phrase">Command or question</label>
+            <input id="phrase" name="phrase" type="text" placeholder="اكتب أمر أو سؤال…" lang="ar" dir="auto" maxlength="200" autocomplete="off" required>
+            <button id="send" type="submit" class="button primary">Send <span aria-hidden="true">↗</span></button>
+          </form>
+          <label class="toggle">
+            <input id="timeout" type="checkbox">
+            <span>Simulate chat timeout</span>
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <p>Try a wave, ask a question, then rehearse a lost connection to see the automatic stop.</p>
+      <span>Local laptop demo</span>
+    </footer>
+  </main>
+</body>
+</html>

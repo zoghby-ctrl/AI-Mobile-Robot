@@ -1,0 +1,150 @@
+"""Start the demo on a local browser with Python 3.11 or later."""
+
+import argparse
+from functools import partial
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import webbrowser
+
+from .interaction import Chat
+from .localhost import LocalServiceError
+from .robot import LoopbackRobot, PreviewRobot
+from .session import DemoSession
+
+
+STATIC = Path(__file__).with_name("web")
+ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/demo.css": ("demo.css", "text/css; charset=utf-8"),
+    "/demo.js": ("demo.js", "application/javascript; charset=utf-8"),
+}
+MAX_TEXT_LENGTH = 200
+
+
+class DemoHandler(BaseHTTPRequestHandler):
+    def __init__(self, *args, demo, **kwargs):
+        self.demo = demo
+        super().__init__(*args, **kwargs)
+
+    def log_message(self, *_args):
+        # Avoid a line for every status poll.
+        pass
+
+    def _send(self, code, body, content_type):
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, code, data):
+        self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+
+    def _allowed_host(self):
+        port = self.server.server_port
+        return self.headers.get("Host") in {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def do_GET(self):
+        if not self._allowed_host():
+            self._json(403, {"error": "Open the demo on its localhost address."})
+        elif self.path in ASSETS:
+            filename, content_type = ASSETS[self.path]
+            self._send(200, (STATIC / filename).read_bytes(), content_type)
+        elif self.path == "/favicon.ico":
+            self._send(204, b"", "image/x-icon")
+        elif self.path == "/api/status":
+            try:
+                self._json(200, self.demo.status())
+            except LocalServiceError as error:
+                self._json(503, {"error": str(error)})
+        else:
+            self._json(404, {"error": "Page not found."})
+
+    def _read_json(self):
+        if self.headers.get_content_type() != "application/json":
+            raise ValueError("Expected application/json.")
+        length = int(self.headers.get("Content-Length", "0"))
+        if not 1 <= length <= 4096:
+            raise ValueError("Request body is missing or too long.")
+        self.connection.settimeout(2)
+        try:
+            data = json.loads(self.rfile.read(length))
+        except (UnicodeError, OSError, ValueError) as error:
+            raise ValueError("Could not read a complete JSON request.") from error
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON object.")
+        return data
+
+    def do_POST(self):
+        origin = self.headers.get("Origin")
+        if not self._allowed_host() or (origin and origin != "http://" + self.headers["Host"]):
+            self._json(403, {"error": "Send commands from the demo page."})
+            return
+
+        try:
+            data = self._read_json()
+            if self.path == "/api/ask":
+                text = data.get("text")
+                timeout = data.get("simulate_timeout", False)
+                if not isinstance(text, str) or not 1 <= len(text.strip()) <= MAX_TEXT_LENGTH:
+                    raise ValueError(f"Enter between 1 and {MAX_TEXT_LENGTH} characters.")
+                if type(timeout) is not bool:
+                    raise ValueError("simulate_timeout must be true or false.")
+                result = self.demo.ask(text.strip(), simulate_timeout=timeout)
+            elif self.path == "/api/stop":
+                result = self.demo.stop()
+            elif self.path == "/api/link-loss":
+                result = self.demo.demonstrate_link_loss()
+            elif self.path == "/api/reconnect":
+                result = self.demo.reconnect()
+            else:
+                self._json(404, {"error": "Action not found."})
+                return
+        except ValueError as error:
+            self._json(400, {"error": str(error)})
+        except LocalServiceError as error:
+            self._json(503, {"error": str(error)})
+        else:
+            self._json(200, result)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8008, help="browser port (default: 8008)")
+    parser.add_argument("--simulator-port", type=int, help="connect to the team's local simulator")
+    parser.add_argument("--ollama-model", help="enable Q&A with a model already in local Ollama")
+    parser.add_argument("--ollama-port", type=int, default=11434)
+    parser.add_argument("--open", action="store_true", help="open the demo in your default browser")
+    args = parser.parse_args()
+    ports = [args.port, args.ollama_port, args.simulator_port]
+    if any(port is not None and not 1 <= port <= 65535 for port in ports):
+        parser.error("ports must be between 1 and 65535")
+    if args.simulator_port == args.port:
+        parser.error("the demo and the simulator need separate ports")
+
+    try:
+        robot = LoopbackRobot(args.simulator_port) if args.simulator_port is not None else PreviewRobot()
+        robot.status()
+        demo = DemoSession(robot, Chat(args.ollama_model, args.ollama_port))
+        with ThreadingHTTPServer(("127.0.0.1", args.port), partial(DemoHandler, demo=demo)) as server:
+            demo.start()
+            try:
+                url = f"http://127.0.0.1:{server.server_port}"
+                print(f"Robot rehearsal: {url}", flush=True)
+                if args.open:
+                    webbrowser.open(url)
+                server.serve_forever()
+            finally:
+                demo.close()
+    except KeyboardInterrupt:
+        return
+    except (OSError, LocalServiceError) as error:
+        parser.exit(1, f"Could not start the demo: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

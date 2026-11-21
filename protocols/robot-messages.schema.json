@@ -2,24 +2,274 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Embodied Local-AI Robot command",
   "type": "object",
-  "required": ["version", "seq", "timestamp_ms", "expires_ms", "action"],
+  "required": [
+    "version",
+    "seq",
+    "timestamp_ms",
+    "expires_ms",
+    "action"
+  ],
   "properties": {
-    "version": { "const": 1 },
-    "seq": { "type": "integer", "minimum": 0 },
-    "timestamp_ms": { "type": "integer", "minimum": 0 },
-    "expires_ms": { "type": "integer", "minimum": 1, "maximum": 2000 },
+    "version": {
+      "const": 1
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Nonnegative command sequence. Runtime ordering and reset rules are in README.md."
+    },
+    "timestamp_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Sender Unix time in milliseconds. Motion age is checked only at ingress."
+    },
+    "expires_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000,
+      "description": "Relative lifetime in milliseconds; motion expiry is enforced at runtime using monotonic time."
+    },
     "action": {
       "type": "string",
-      "enum": ["stop", "move", "turn", "look", "gesture", "speak", "set_emotion"]
+      "enum": [
+        "stop",
+        "move",
+        "turn",
+        "look",
+        "gesture",
+        "speak",
+        "set_emotion"
+      ]
     },
-    "linear_mps": { "type": "number", "minimum": -0.25, "maximum": 0.25 },
-    "angular_rps": { "type": "number", "minimum": -0.8, "maximum": 0.8 },
-    "pan_deg": { "type": "number", "minimum": -60, "maximum": 60 },
-    "tilt_deg": { "type": "number", "minimum": -30, "maximum": 30 },
-    "gesture": { "type": "string", "enum": ["wave", "greeting", "point", "none"] },
-    "emotion": { "type": "string", "enum": ["idle", "happy", "thinking", "confused", "alert", "sad"] },
-    "text": { "type": "string", "maxLength": 240 },
-    "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+    "linear_mps": {
+      "type": "number",
+      "minimum": -0.25,
+      "maximum": 0.25,
+      "description": "Linear velocity in metres per second."
+    },
+    "angular_rps": {
+      "type": "number",
+      "minimum": -0.8,
+      "maximum": 0.8,
+      "description": "Angular velocity in radians per second."
+    },
+    "pan_deg": {
+      "type": "number",
+      "minimum": -60,
+      "maximum": 60,
+      "description": "Reserved look pan angle in degrees."
+    },
+    "tilt_deg": {
+      "type": "number",
+      "minimum": -30,
+      "maximum": 30,
+      "description": "Reserved look tilt angle in degrees."
+    },
+    "gesture": {
+      "type": "string",
+      "enum": [
+        "wave",
+        "greeting",
+        "none"
+      ],
+      "description": "Demo gestures are wave, greeting and none. Other values are invalid commands."
+    },
+    "emotion": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "happy",
+        "thinking",
+        "confused",
+        "alert",
+        "sad"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Optional unitless confidence from 0 through 1; no runtime threshold in this demo."
+    }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "stop"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "properties": {
+          "linear_mps": false,
+          "angular_rps": false,
+          "pan_deg": false,
+          "tilt_deg": false,
+          "gesture": false,
+          "text": false,
+          "emotion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "move"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "linear_mps"
+        ],
+        "properties": {
+          "angular_rps": false,
+          "pan_deg": false,
+          "tilt_deg": false,
+          "gesture": false,
+          "text": false,
+          "emotion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "turn"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "angular_rps"
+        ],
+        "properties": {
+          "linear_mps": false,
+          "pan_deg": false,
+          "tilt_deg": false,
+          "gesture": false,
+          "text": false,
+          "emotion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "look"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "pan_deg",
+          "tilt_deg"
+        ],
+        "properties": {
+          "linear_mps": false,
+          "angular_rps": false,
+          "gesture": false,
+          "text": false,
+          "emotion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "gesture"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "gesture"
+        ],
+        "properties": {
+          "linear_mps": false,
+          "angular_rps": false,
+          "pan_deg": false,
+          "tilt_deg": false,
+          "text": false,
+          "emotion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "speak"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "linear_mps": false,
+          "angular_rps": false,
+          "pan_deg": false,
+          "tilt_deg": false,
+          "gesture": false,
+          "emotion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "set_emotion"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "emotion"
+        ],
+        "properties": {
+          "linear_mps": false,
+          "angular_rps": false,
+          "pan_deg": false,
+          "tilt_deg": false,
+          "gesture": false,
+          "text": false
+        }
+      }
+    }
+  ]
 }

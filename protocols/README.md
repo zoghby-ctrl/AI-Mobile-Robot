@@ -72,12 +72,22 @@ Requirements: Node.js 18 or newer and npm. All package metadata, lockfile, depen
 
 ```sh
 cd protocols
-npm ci --ignore-scripts --no-audit --no-fund --cache .npm-cache
+npm ci
 npm test
 npm run audit
 ```
 
 Ajv validates Draft 2020-12. The checks compare each fixture's exact acknowledgement and state to the oracle and independently exercise required fields and original draft bounds. They do not certify a simulator/controller that has not yet implemented this contract.
+
+Commit `package-lock.json` alongside `package.json` so `npm ci` can recreate the exact dependencies. The protocol `.gitignore` ignores only `node_modules/`; keep local caches and generated review artifacts outside the reviewable source files. `npm ci` performs the clean dependency install itself.
+
+The audit uses the first locally available common base from `origin/main` or `main`, resolved with `git merge-base`. It scope-checks the changes from that merge base to HEAD, staged changes, unstaged changes and untracked files. Rename detection is disabled so both old and new paths are checked. Pre-existing files elsewhere on main do not fail scope validation. Content checks cover all tracked/unignored files under `protocols/`, require the schema, fixtures, documentation, scripts and lockfile, and reject tracked `node_modules/`. A checkout with commits but no common main base fails with an explicit diagnostic; an unborn repository reports that only local changes were checked and that PR scope against main remains unverified. The audit never fetches, stages or writes Git state.
+
+Run the audit regression checks without creating commits or changing Git state:
+
+```sh
+node --test audit.test.mjs
+```
 
 Once the simulator owner runs a local server, basic HTTP probes are:
 

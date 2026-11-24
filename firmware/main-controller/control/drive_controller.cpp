@@ -1,43 +1,61 @@
 #include "drive_controller.hpp"
 
-DriveController::DriveController(const Clock& clock, DriveOutput& output, DriveConfig config): clock_(clock), output_(output), config_(config) {// the intialization of each will come there functions as from config_ it will give you the config  for parameter
-
-    output_.setSpeeds(0.0, 0.0); // this is intializatin for fake motors that this will be 0 also
-} // this is constructor of the drive controller
+DriveController::DriveController(const Clock& clock, DriveOutput& output,
+                                 DriveConfig config)
+    : clock_(clock), output_(output), config_(config) {
+    output_.setSpeeds(0.0, 0.0);
+}
 
 DriveState DriveController::state() const {
-    return state_; // return the same type as the return funciton 
+    return state_;
 }
 
 StopReason DriveController::lastStopReason() const {
     return last_stop_reason_;
 }
 
+bool DriveController::isMoving() const {
+    return state_ == DriveState::Moving &&
+           (commanded_linear_mps_ != 0.0 || commanded_angular_rps_ != 0.0);
+}
+
+double DriveController::commandedLinearMps() const {
+    return commanded_linear_mps_;
+}
+
+double DriveController::commandedAngularRps() const {
+    return commanded_angular_rps_;
+}
+
 void DriveController::stopWheels(StopReason reason) {
-    state_ = DriveState::stopped;
+    state_ = DriveState::Stopped;
     last_stop_reason_ = reason;
+    commanded_linear_mps_ = 0.0;
+    commanded_angular_rps_ = 0.0;
     output_.setSpeeds(0.0, 0.0);
 }
 
 void DriveController::onHeartbeat() {
+    // Judge the OLD timestamp first. A late heartbeat must not hide a timeout
+    // that already happened while a move was active.
+    if (state_ == DriveState::Moving && !heartbeatHealthy()) {
+        stopWheels(StopReason::HeartbeatLost);
+    }
     heartbeat_seen_ = true;
     last_heartbeat_ms_ = clock_.nowMs();
 }
 
 bool DriveController::heartbeatHealthy() const {
     if (!heartbeat_seen_) return false;
-    int64_t silence_ms = clock_.nowMs() - last_heartbeat_ms_;// يحسب الوقت حتى تعدي 1000 ميلي ثانيه لو حصل كده = expired
-    return silence_ms <= config_.heartbeat_timeout_ms; // check if "is the silence 1000 ms or less?" If yes, healthy.
-    /* 
-    I used <= because your task says motion is accepted 
-    if a heartbeat was seen within the last 1,000 ms, so exactly 1000 still counts.
-    */
+    int64_t silence_ms = clock_.nowMs() - last_heartbeat_ms_;
+    // Exactly the timeout counts as expired (matches the protocol fixtures).
+    return silence_ms < config_.heartbeat_timeout_ms;
 }
 
 double DriveController::clampValue(double value, double limit) const {
-    if (value != value) return 0.0; // means if the requested value was not number = 0.0
-    if (value > limit) return limit; // if requested value more than limit so tell him the limit (speed)
-    if (value < -limit) return -limit; // if requested value more than limit so tell him the limit (angle of turning)
+    if (value != value) return 0.0;
+    if (value > limit) return limit;
+    if (value < -limit) return -limit;
     return value;
 }
 
@@ -46,25 +64,28 @@ void DriveController::onCommand(const Command& command) {
         stopWheels(StopReason::ExplicitStop);
         return;
     }
-//// corner cases
-    if (has_seq_ && command.seq <= last_seq_) return;// if last old or reapaeted seq  will be ignored
+
+    if (has_seq_ && command.seq <= last_seq_) return;
     if (hazard_) return;
     if (!heartbeatHealthy()) return;
     if (command.ttl_remaining_ms <= 0) return;
 
     has_seq_ = true;
     last_seq_ = command.seq;
-    command_expires_at_ms_ = clock_.nowMs() + command.ttl_remaining_ms; // now is 1000 + 500 (500 decreases)
+    command_expires_at_ms_ = clock_.nowMs() + command.ttl_remaining_ms;
     state_ = DriveState::Moving;
 
+    double linear = 0.0;
+    double angular = 0.0;
     if (command.type == CommandType::Move) {
-        output_.setSpeeds(
-            clampValue(command.linear_mps, config_.max_linear_mps), 0.0); // the move ment of the robot and its max , no angular move
+        linear = clampValue(command.linear_mps, config_.max_linear_mps);
     } else {
-        output_.setSpeeds(
-            0.0, clampValue(command.angular_rps, config_.max_angular_rps));
-            // no move forward and the limit and move of the angular move 
+        angular = clampValue(command.angular_rps, config_.max_angular_rps);
     }
+
+    commanded_linear_mps_ = linear;
+    commanded_angular_rps_ = angular;
+    output_.setSpeeds(linear, angular);
 }
 
 void DriveController::setHazard(bool active) {
@@ -79,9 +100,9 @@ void DriveController::update() {
 
     if (hazard_) {
         stopWheels(StopReason::Hazard);
-    } else if (!heartbeatHealthy()) { // no more heart beats
+    } else if (!heartbeatHealthy()) {
         stopWheels(StopReason::HeartbeatLost);
     } else if (clock_.nowMs() >= command_expires_at_ms_) {
-        stopWheels(StopReason::CommandExpired); // it saves the exact moment the comand expires  and the now keeps incrementing while the expire doesnt move 
+        stopWheels(StopReason::CommandExpired);
     }
 }

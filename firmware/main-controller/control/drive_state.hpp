@@ -1,7 +1,7 @@
 #pragma once 
 
 enum class DriveState{
-    stopped,
+    Stopped,
     Moving
 };
 

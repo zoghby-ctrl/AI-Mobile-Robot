@@ -33,11 +33,12 @@ Each line prints the state, whether the robot is moving, the last stop reason an
 14. Move while the hazard is on: refused.
 15. Hazard off and a valid command: motion resumes.
 
-After these 15 lines, three automated checks print PASS or FAIL:
+After these 15 lines, four automated checks print PASS or FAIL:
 
 - Check A: a late heartbeat that arrives before `update()` does not hide a timeout. The wheels go to zero with `HeartbeatLost` and stay stopped until a fresh valid command arrives.
-- Check B: a heartbeat exactly 1000 ms old is expired. A second move is refused at that moment, and reconnecting with a fresh heartbeat and command works.
+- Check B: a heartbeat exactly 1000 ms old is expired. The previous move stops immediately, a second move is refused, and reconnecting with a fresh heartbeat and command works.
 - Check C: an accepted zero-speed move writes zero to the fake motor and is reported as stationary.
+- Check D: a heartbeat arriving at the command deadline stops that command immediately.
 
 ## Rules
 
@@ -46,7 +47,7 @@ After these 15 lines, three automated checks print PASS or FAIL:
 - A move or turn needs a healthy heartbeat (the last one is less than 1000 ms old; exactly 1000 ms counts as expired), no hazard, a `seq` bigger than the last accepted one, and time left on its TTL.
 - Refused commands do not change the last accepted `seq`.
 - An active command stops when its TTL runs out, when the heartbeat is lost, or when the hazard turns on.
-- `onHeartbeat()` judges the previous heartbeat before storing the new one, so a late heartbeat still stops an active move with `HeartbeatLost`.
+- The controller checks motion expiry and heartbeat loss before it handles a new command or records a heartbeat.
 - After any stop, only a new valid command with a healthy heartbeat can restart motion.
 - Speeds are clamped to the limits in `drive_config.hpp`. A NaN speed becomes zero.
 - `state() == Moving` means a command is active and the watchdog is armed. `isMoving()`, `commandedLinearMps()` and `commandedAngularRps()` are what integration should report as `moving` and the speeds. An accepted zero-speed command is stationary.
@@ -69,7 +70,7 @@ The controller only talks to two interfaces:
 - `DriveOutput::setSpeeds(linear_mps, angular_rps)`: a real adapter implements this and turns the speeds into motor commands.
 - `Clock::nowMs()`: a real adapter provides a monotonic millisecond timer that never jumps backwards.
 
-The adapter owns hardware, pins, driver libraries and transport. The simulator or transport layer owns HTTP, JSON parsing, Unix timestamps and computing the remaining TTL. It then calls `onCommand`, `onHeartbeat` and `setHazard`. Something must also call `update()` often, for example every loop or every 10 to 20 ms, so expiry and heartbeat loss are noticed.
+The adapter owns hardware, pins, driver libraries and transport. The simulator or transport layer owns HTTP, JSON parsing, Unix timestamps and computing the remaining TTL. It then calls `onCommand`, `onHeartbeat` and `setHazard`. Something must also call `update()` often, for example every loop or every 10 to 20 ms, so expiry and heartbeat loss are handled even when no messages arrive.
 
 ## Still to measure on the assembled robot
 

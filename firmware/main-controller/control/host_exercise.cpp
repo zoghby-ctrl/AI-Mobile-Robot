@@ -54,8 +54,7 @@ void lateHeartbeatCheck() {
     check(controller.state() == DriveState::Moving, "2000 ms move accepted");
 
     clock.advance(1001);       // heartbeat gap longer than 1000 ms
-    controller.onHeartbeat();  // new heartbeat arrives BEFORE update()
-    controller.update();
+    controller.onHeartbeat();  // new heartbeat arrives before the next update
 
     check(motor.isStopped(), "wheels are zero");
     check(controller.state() == DriveState::Stopped, "state is Stopped");
@@ -92,13 +91,9 @@ void exactCutoffCheck() {
 
     clock.advance(1);  // exactly 1000 ms
     controller.onCommand({CommandType::Move, 2, 2000, 0.1, 0.0});
-    check(motor.history.back().linear_mps == 0.2,
-          "1000 ms: second move refused without a fresh heartbeat");
-
-    controller.update();
     check(motor.isStopped() &&
               controller.lastStopReason() == StopReason::HeartbeatLost,
-          "1000 ms: heartbeat expired, stopped with HeartbeatLost");
+          "1000 ms: previous move stopped and second move refused immediately");
 
     controller.onHeartbeat();
     controller.onCommand({CommandType::Move, 2, 2000, 0.1, 0.0});
@@ -127,6 +122,23 @@ void zeroSpeedCheck() {
     controller.onCommand({CommandType::Stop, 0, 0, 0.0, 0.0});
     check(!controller.isMoving() && controller.commandedLinearMps() == 0.0,
           "stop: isMoving() is false and speeds are zero");
+}
+
+void expiryOnHeartbeatCheck() {
+    cout << "Check D: command expiry on heartbeat arrival" << endl;
+    FakeClock clock;
+    FakeDriveOutput motor;
+    DriveController controller(clock, motor);
+
+    controller.onHeartbeat();
+    controller.onCommand({CommandType::Move, 1, 500, 0.2, 0.0});
+    check(controller.isMoving(), "500 ms move accepted");
+
+    clock.advance(500);
+    controller.onHeartbeat();
+    check(motor.isStopped() && !controller.isMoving() &&
+              controller.lastStopReason() == StopReason::CommandExpired,
+          "500 ms: heartbeat stops the expired move immediately");
 }
 
 int main() {
@@ -188,6 +200,7 @@ int main() {
     lateHeartbeatCheck();
     exactCutoffCheck();
     zeroSpeedCheck();
+    expiryOnHeartbeatCheck();
 
     cout << endl
          << (g_failures == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED")

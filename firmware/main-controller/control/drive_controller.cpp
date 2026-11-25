@@ -36,18 +36,16 @@ void DriveController::stopWheels(StopReason reason) {
 }
 
 void DriveController::onHeartbeat() {
-    // Judge the OLD timestamp first. A late heartbeat must not hide a timeout
-    // that already happened while a move was active.
-    if (state_ == DriveState::Moving && !heartbeatHealthy()) {
-        stopWheels(StopReason::HeartbeatLost);
-    }
+    const int64_t now_ms = clock_.nowMs();
+    // Check deadlines before refreshing the heartbeat timestamp.
+    applyTimeouts(now_ms);
     heartbeat_seen_ = true;
-    last_heartbeat_ms_ = clock_.nowMs();
+    last_heartbeat_ms_ = now_ms;
 }
 
-bool DriveController::heartbeatHealthy() const {
+bool DriveController::heartbeatHealthy(int64_t now_ms) const {
     if (!heartbeat_seen_) return false;
-    int64_t silence_ms = clock_.nowMs() - last_heartbeat_ms_;
+    const int64_t silence_ms = now_ms - last_heartbeat_ms_;
     // Exactly the timeout counts as expired (matches the protocol fixtures).
     return silence_ms < config_.heartbeat_timeout_ms;
 }
@@ -60,6 +58,9 @@ double DriveController::clampValue(double value, double limit) const {
 }
 
 void DriveController::onCommand(const Command& command) {
+    const int64_t now_ms = clock_.nowMs();
+    applyTimeouts(now_ms);
+
     if (command.type == CommandType::Stop) {
         stopWheels(StopReason::ExplicitStop);
         return;
@@ -67,12 +68,12 @@ void DriveController::onCommand(const Command& command) {
 
     if (has_seq_ && command.seq <= last_seq_) return;
     if (hazard_) return;
-    if (!heartbeatHealthy()) return;
+    if (!heartbeatHealthy(now_ms)) return;
     if (command.ttl_remaining_ms <= 0) return;
 
     has_seq_ = true;
     last_seq_ = command.seq;
-    command_expires_at_ms_ = clock_.nowMs() + command.ttl_remaining_ms;
+    command_expires_at_ms_ = now_ms + command.ttl_remaining_ms;
     state_ = DriveState::Moving;
 
     double linear = 0.0;
@@ -96,13 +97,17 @@ void DriveController::setHazard(bool active) {
 }
 
 void DriveController::update() {
+    applyTimeouts(clock_.nowMs());
+}
+
+void DriveController::applyTimeouts(int64_t now_ms) {
     if (state_ != DriveState::Moving) return;
 
     if (hazard_) {
         stopWheels(StopReason::Hazard);
-    } else if (!heartbeatHealthy()) {
+    } else if (!heartbeatHealthy(now_ms)) {
         stopWheels(StopReason::HeartbeatLost);
-    } else if (clock_.nowMs() >= command_expires_at_ms_) {
+    } else if (now_ms >= command_expires_at_ms_) {
         stopWheels(StopReason::CommandExpired);
     }
 }

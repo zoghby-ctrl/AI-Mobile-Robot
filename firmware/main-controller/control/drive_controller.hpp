@@ -29,7 +29,8 @@ public:
     double commandedAngularRps() const;
 
 private:
-    bool heartbeatHealthy() const;
+    bool heartbeatHealthy(int64_t now_ms) const;
+    void applyTimeouts(int64_t now_ms);
     void stopWheels(StopReason reason);
     double clampValue(double value, double limit) const;
 

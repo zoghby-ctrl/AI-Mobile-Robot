@@ -4,197 +4,80 @@ import re
 from typing import Any
 
 
-_ARABIC_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670]")
-_TATWEEL_RE = re.compile(r"\u0640+")
-_NON_WORD_SPACE_RE = re.compile(r"[^\w\s\u0600-\u06FF]")
-_MULTI_SPACE_RE = re.compile(r"\s+")
+_ARABIC_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+_NON_WORD_RE = re.compile(r"[^\w\s]|_")
+_ARABIC_FOLD = str.maketrans("إأآىؤئة", "ااايويه")
+_STOP_CORRECTION_RE = re.compile(r"^لا\s*[,،]\s*")
+_ROBOT_PREFIX = "يا روبوت "
+_ROBOT_SUFFIXES = (" يا روبوت", " يا وحش")
 
-_NEGATION_PATTERNS = (
-    r"\bلا\b",
-    r"\bمش\b",
-    r"\bما\b",
-    r"\bبلاش\b",
-    r"\bاوعى\b",
-    r"\bأوعى\b",
-    r"\bممنوع\b",
-    r"\bتوقف عن\b",
-)
-
-_STOP_PATTERNS = (
-    r"\bقف\b",
-    r"\bاقف\b",
-    r"\bوقف\b",
-    r"\bاستنى\b",
-    r"\bاستني\b",
-    r"\bانتظر\b",
-    r"\bاهدى\b",
-    r"\bاهدا\b",
-    r"\bبس\b",
-)
-
-_GESTURE_PATTERNS = (
-    r"\bلوح\b",
-    r"\bسلم\b",
-    r"\bباي\b",
-    r"\bاشارة\b",
-    r"\bإشارة\b",
-    r"\bحرك ايدك\b",
-    r"\bارفع ايدك\b",
-)
-
-_EMOTION_PATTERNS = (
-    r"\bابتسم\b",
-    r"\bاضحك\b",
-    r"\bمبسوط\b",
-    r"\bفرحان\b",
-    r"\bزعلان\b",
-    r"\bغضبان\b",
-    r"\bمستغرب\b",
-    r"\bمندهش\b",
-    r"\bحزين\b",
-)
-
-_MOVE_PATTERNS = (
-    r"\bاتحرك\b",
-    r"\bتحرك\b",
-    r"\bامشي\b",
-    r"\bامش\b",
-    r"\bروح\b",
-    r"\bارجع\b",
-    r"\bلف\b",
-    r"\bدور\b",
-    r"\bقدم\b",
-    r"\bتقدم\b",
-    r"\bتاخر\b",
-    r"\bتأخر\b",
-    r"\bيمين\b",
-    r"\bشمال\b",
-    r"\bيسار\b",
-)
-
-_QUESTION_RE = re.compile(r"(\?|؟|\bينفع\b|\bممكن\b|\bهل\b|\bازاي\b|\bإزاي\b|\bليه\b|\bايه\b|\bإيه\b)")
+_STOP_PHRASES = {"قف", "اقف", "وقف", "استني", "انتظر", "توقف"}
+_WAVE_PHRASES = {
+    "لوح", "لوح بايدك", "لوح بيدك", "حرك ايدك", "ارفع ايدك", "سلم بايدك",
+}
+_HAPPY_PHRASES = {"ابتسم", "اضحك"}
+_QUESTION_WORDS = {
+    "ينفع", "ممكن", "هل", "ازاي", "ليه", "ايه", "امتي", "فين", "مين",
+}
+_CLARIFICATION_WORDS = {
+    "لا", "مش", "ما", "بلاش", "اوعي", "ممنوع",
+    "اتحرك", "تحرك", "تتحرك", "امشي", "تمشي", "ارجع", "لف",
+    "يمين", "شمال", "يسار", "تتحركش", "ماتتحركش", "متتحركش",
+    "تمشيش", "ماتمشيش", "متمشيش", "متوقفش", "ماتوقفش",
+}
 
 
 def normalize_egyptian_arabic(text: str | None) -> str:
     if not text:
         return ""
-
-    cleaned = text.strip().lower()
-    cleaned = _ARABIC_DIACRITICS_RE.sub("", cleaned)
-    cleaned = _TATWEEL_RE.sub("", cleaned)
-
-    # توحيد أشكال الحروف العربية الشائعة
-    cleaned = re.sub(r"[إأآا]", "ا", cleaned)
-    cleaned = cleaned.replace("ى", "ي")
-    cleaned = cleaned.replace("ؤ", "و")
-    cleaned = cleaned.replace("ئ", "ي")
-    cleaned = cleaned.replace("ة", "ه")
-
-    # إزالة نفي مدمج شائع في العامية مثل "ماتتحركش" أو "متتحركش"
-    cleaned = re.sub(r"\bم[ات]تحركش\b", "ما تتحركش", cleaned)
-    cleaned = re.sub(r"\bم[ات]مشيش\b", "ما تمشيش", cleaned)
-
-    cleaned = _NON_WORD_SPACE_RE.sub(" ", cleaned)
-    cleaned = _MULTI_SPACE_RE.sub(" ", cleaned).strip()
-    return cleaned
+    folded = _ARABIC_DIACRITICS_RE.sub("", text.lower()).translate(_ARABIC_FOLD)
+    return " ".join(_NON_WORD_RE.sub(" ", folded).split())
 
 
-def _matches_any(patterns: tuple[str, ...], text: str) -> bool:
-    return any(re.search(pattern, text) for pattern in patterns)
+def _without_address(phrase: str) -> str:
+    phrase = phrase.removeprefix(_ROBOT_PREFIX)
+    for suffix in _ROBOT_SUFFIXES:
+        phrase = phrase.removesuffix(suffix)
+    return phrase
 
 
 def classify(text: str | None) -> dict[str, Any]:
-    raw = text or ""
+    raw = (text or "").strip()
     normalized = normalize_egyptian_arabic(raw)
+    phrase = _without_address(normalized)
+    words = set(phrase.split())
+    if "?" in raw or "؟" in raw or words & _QUESTION_WORDS:
+        return {"kind": "chat", "action": None, "args": {}, "reply": ""}
 
-    if not normalized:
+    # A spoken correction such as "لا، قف" still requests an explicit stop.
+    correction = _STOP_CORRECTION_RE.sub("", raw)
+    if correction != raw:
+        stop_phrase = _without_address(normalize_egyptian_arabic(correction))
+    else:
+        stop_phrase = phrase
+    if stop_phrase in _STOP_PHRASES:
         return {
-            "kind": "clarify",
-            "action": None,
-            "args": {},
-            "reply": "ممكن تقول الأمر تاني بشكل أوضح؟",
+            "kind": "command", "action": "stop", "args": {},
+            "reply": "تمام، هقف دلوقتي.",
         }
-
-    has_negation = _matches_any(_NEGATION_PATTERNS, normalized) or bool(
-        re.search(r"\b\w+ش\b", normalized)
-    )
-    is_question = bool(_QUESTION_RE.search(raw)) or bool(_QUESTION_RE.search(normalized))
-
-    # أوامر مباشرة واضحة
-    if not has_negation and not is_question:
-        if _matches_any(_STOP_PATTERNS, normalized):
-            return {
-                "kind": "command",
-                "action": "stop",
-                "args": {},
-                "reply": "تمام، هقف دلوقتي.",
-            }
-
-        if _matches_any(_GESTURE_PATTERNS, normalized):
-            return {
-                "kind": "command",
-                "action": "gesture",
-                "args": {"gesture": "wave"},
-                "reply": "حاضر، هلوّح بإيدي.",
-            }
-
-        if _matches_any(_EMOTION_PATTERNS, normalized):
-            emotion = "happy"
-            if any(w in normalized for w in ("زعلان", "حزين")):
-                emotion = "sad"
-            elif any(w in normalized for w in ("غضبان",)):
-                emotion = "angry"
-            elif any(w in normalized for w in ("مستغرب", "مندهش")):
-                emotion = "surprised"
-            return {
-                "kind": "command",
-                "action": "set_emotion",
-                "args": {"emotion": emotion},
-                "reply": "تمام، غيرت تعبير الوجه.",
-            }
-
-    # نفي حركة أو أمر حركة غامض/سؤال حركة -> توضيح
-    if _matches_any(_MOVE_PATTERNS, normalized):
+    if phrase in _WAVE_PHRASES:
         return {
-            "kind": "clarify",
-            "action": None,
-            "args": {},
-            "reply": "تقصد إيه بالظبط بخصوص الحركة؟ وضّحلي التفاصيل.",
+            "kind": "command", "action": "gesture", "args": {"gesture": "wave"},
+            "reply": "حاضر، هلوّح بإيدي.",
         }
-
-    if has_negation:
+    if phrase in _HAPPY_PHRASES:
         return {
-            "kind": "clarify",
-            "action": None,
-            "args": {},
-            "reply": "ممكن توضّحلي إيه اللي مش عايزني أعمله؟",
+            "kind": "command", "action": "set_emotion", "args": {"emotion": "happy"},
+            "reply": "تمام، هبتسم.",
         }
-
-    # كلام عام / أسئلة غير حركية -> chat
-    if is_question or len(normalized.split()) >= 3:
+    if len(words) < 3 or words & _CLARIFICATION_WORDS:
         return {
-            "kind": "chat",
-            "action": None,
-            "args": {},
-            "reply": "تمام، أنا معاك. تحب نتكلم في إيه؟",
+            "kind": "clarify", "action": None, "args": {},
+            "reply": "ممكن توضّحلي قصدك؟",
         }
-
-    return {
-        "kind": "clarify",
-        "action": None,
-        "args": {},
-        "reply": "ممكن تقول الأمر تاني بشكل أوضح؟",
-    }
+    return {"kind": "chat", "action": None, "args": {}, "reply": ""}
 
 
 if __name__ == "__main__":
-    samples = [
-        "قف",
-        "لوّح بإيدك",
-        "ابتسم",
-        "ما تتحركش شمال",
-        "اتحرك",
-        "إيه رأيك في تطبيق الروبوتات في المعامل يا دكتور؟",
-    ]
-    for s in samples:
-        print(s, "->", classify(s))
+    for sample in ("قف", "لوّح بإيدك", "ابتسم", "ما تتحركش شمال", "ينفع تتحرك؟"):
+        print(sample, "->", classify(sample))

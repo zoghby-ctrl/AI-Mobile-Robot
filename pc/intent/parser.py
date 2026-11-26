@@ -134,7 +134,7 @@ def classify(text: str | None) -> dict[str, Any]:
             return {
                 "kind": "command",
                 "action": "gesture",
-                "args": {"name": "wave"},
+                "args": {"gesture": "wave"},
                 "reply": "حاضر، هلوّح بإيدي.",
             }
 

@@ -1,73 +1,100 @@
-﻿import os
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
 import sys
+from threading import Event, Thread
 
-from chat import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, reply
+from chat import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, MAX_REPLY_CHARS, PROJECT_FACTS, reply
 
 
-def _configure_utf8_output() -> None:
+QUESTIONS = (
+    ("Known fact", "إيه حالة العتاد والهاردوير في المشروع دلوقتي؟", None),
+    ("Unseen question", "لو الروبوت قابل عتبة باب في ممر ضيق نعمل إيه؟", {"room": "ممر"}),
+)
+
+
+def _expect(label, result, backend):
+    print(f"[{label}] backend={result['backend']} latency_ms={result['latency_ms']} -> {result['text']}")
+    assert result["backend"] == backend, f"Expected backend={backend!r} for {label}"
+    assert 0 < len(result["text"]) <= MAX_REPLY_CHARS
+    assert result["latency_ms"] >= 0
+
+
+def _failing_fake_backend(**_kwargs):
+    raise RuntimeError("Simulated model failure")
+
+
+def _run_offline_checks():
+    known = reply(QUESTIONS[0][1], fake_backend=_failing_fake_backend)
+    _expect("Known fact with failing fake", known, "fallback")
+    assert PROJECT_FACTS["hardware_status"] in known["text"]
+
+    unseen = reply(QUESTIONS[1][1], context=QUESTIONS[1][2], fake_backend=_failing_fake_backend)
+    _expect("Unseen question with failing fake", unseen, "fallback")
+    assert PROJECT_FACTS["unknown_or_unmeasured"] in unseen["text"]
+
+    long_answer = "ده رد تجريبي. " * MAX_REPLY_CHARS
+    capped = reply("إيه المشروع؟", fake_backend=lambda **_kwargs: long_answer)
+    _expect("Capped fake response", capped, "fake")
+    assert capped["text"].endswith("...")
+
+    request_received = Event()
+    release_request = Event()
+    captured = []
+
+    class OllamaStub(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            captured.append(payload)
+            if self.path == "/slow":
+                request_received.set()
+                release_request.wait(5)
+                return
+            response = json.dumps({"message": {"content": "ده رد من خادم محلي تجريبي."}}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(response)))
+            self.end_headers()
+            self.wfile.write(response)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), OllamaStub) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        url = f"http://127.0.0.1:{server.server_port}"
+        try:
+            received = reply(QUESTIONS[0][1], ollama_url=f"{url}/api/chat")
+            _expect("Ollama-compatible stub", received, "ollama")
+            prompt = captured[0]["messages"][0]["content"]
+            assert all(fact in prompt for fact in PROJECT_FACTS.values())
+
+            timed_out = reply(QUESTIONS[1][1], ollama_url=f"{url}/slow", timeout_sec=0.25)
+            _expect("Delayed local service", timed_out, "fallback")
+            assert request_received.is_set(), "The timeout check never reached the local service"
+        finally:
+            release_request.set()
+            server.shutdown()
+            worker.join()
+
+
+def run_smoke_demo(*, live=False):
     for stream in (sys.stdout, sys.stderr):
-        if stream is not None and hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
-
-
-def _failing_fake_backend(*args, **kwargs):
-    raise RuntimeError("Simulated model failure during smoke test")
-
-
-def run_smoke_demo() -> None:
-    _configure_utf8_output()
-    ollama_url = os.getenv("OLLAMA_URL", DEFAULT_OLLAMA_URL)
-    model = os.getenv("OLLAMA_MODEL", DEFAULT_MODEL)
-    qwen_timeout_sec = float(os.getenv("OLLAMA_TIMEOUT_SEC", "15.0"))
-
-    cases = [
-        ("Known fact (hardware status)", "إيه حالة العتاد والهاردوير في المشروع دلوقتي؟", None),
-        ("Unseen question", "لو الروبوت قابل عتبة باب في ممر ضيق نعمل إيه؟", {"room": "corridor"}),
-    ]
-
-    print(f"Running Q&A smoke demo (ollama_url={ollama_url}, model={model})...")
-    for label, q, ctx in cases:
-        res = reply(q, context=ctx, ollama_url=ollama_url, model=model, timeout_sec=qwen_timeout_sec)
-        assert isinstance(res, dict) and {"backend", "text", "latency_ms"} <= res.keys()
-        assert res["text"].strip(), f"Empty reply text for {label}"
-        print(f"[{label}] backend={res['backend']} latency_ms={res['latency_ms']} -> {res['text']}")
-
-    # 1) Injected failing fake backend must be caught inside reply() and fall back cleanly
-    fallback_out = reply(
-        "إيه حالة البطارية دلوقتي؟",
-        ollama_url=ollama_url,
-        model=model,
-        timeout_sec=qwen_timeout_sec,
-        fake_backend=_failing_fake_backend,
-    )
-    assert fallback_out["backend"] == "fallback", (
-        f"Expected backend='fallback' for failing fake_backend, got {fallback_out['backend']!r}"
-    )
-    assert fallback_out["text"].strip(), "Expected non-empty fallback text"
-    print(
-        f"[Simulated failing fake_backend -> fallback] backend={fallback_out['backend']} "
-        f"latency_ms={fallback_out['latency_ms']} -> {fallback_out['text']}"
-    )
-
-    # 2) Timeout / cold-start fallback check
-    timeout_out = reply(
-        "إيه حالة البطارية دلوقتي؟",
-        ollama_url="http://127.0.0.1:9/api/chat",
-        model=model,
-        timeout_sec=0.2,
-    )
-    assert timeout_out["backend"] == "fallback", (
-        f"Expected backend='fallback' on timeout, got {timeout_out['backend']!r}"
-    )
-    assert timeout_out["text"].strip(), "Expected non-empty timeout fallback text"
-    print(
-        f"[Timeout/cold-start fallback] backend={timeout_out['backend']} "
-        f"latency_ms={timeout_out['latency_ms']} -> {timeout_out['text']}"
-    )
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    _run_offline_checks()
+    if live:
+        url = os.getenv("OLLAMA_URL", DEFAULT_OLLAMA_URL)
+        model = os.getenv("OLLAMA_MODEL", DEFAULT_MODEL)
+        timeout = float(os.getenv("OLLAMA_TIMEOUT_SEC", "15.0"))
+        for label, question, context in QUESTIONS:
+            result = reply(question, context, ollama_url=url, model=model, timeout_sec=timeout)
+            _expect(f"Live Ollama: {label}", result, "ollama")
 
 
 if __name__ == "__main__":
-    run_smoke_demo()
+    parser = argparse.ArgumentParser(description="Check the Arabic Q&A module on this laptop.")
+    parser.add_argument("--live", action="store_true", help="also require a reply from installed Ollama")
+    run_smoke_demo(live=parser.parse_args().live)

@@ -1,73 +1,62 @@
-﻿    from __future__ import annotations
+from __future__ import annotations
 
 import json
 import time
-from typing import Any, Callable, Dict, Optional
-from urllib import error, request
+from typing import Any, Callable
+from urllib import request
+
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434/api/chat"
 DEFAULT_MODEL = "qwen3:4b"
 DEFAULT_TIMEOUT_SEC = 15.0
 MAX_REPLY_CHARS = 280
 
-PROJECT_FACTS: Dict[str, Any] = {
-    "hardware_status": [
-        "تم شراء عتاد وهاردوير الروبوت بالفعل (hardware has been purchased)، مع الاستمرار في التوثيق والاختبار التدريجي للتفاصيل."
-    ],
-    "current_simulation": [
-        "التشغيل الحالي يعتمد على المحاكاة/الاختبار بدون تنفيذ أوامر حركة أو أفعال فعلية من الـ Q&A."
-    ],
-    "unknown_or_unmeasured": [
-        "القيام ده أو التفصيلة دي مش متأكدة عندي حالياً ومش هخمن."
-    ],
+PROJECT_FACTS = {
+    "hardware_status": "الفريق اشترى قطع الروبوت، ولسه بيركبها ويختبرها بالتدريج.",
+    "current_simulation": "العرض الحالي محاكاة على اللابتوب، والردود النصية ما بتشغّلش الروبوت.",
+    "unknown_or_unmeasured": "المعلومة دي لسه مش مؤكدة عندي، ومش هخمن.",
 }
 
-SYSTEM_PROMPT = """أنت مساعد مشروع الروبوت المتحرك بالذكاء الاصطناعي.
-رد بالعامية المصرية الطبيعية، وبشكل مختصر جداً (جملة أو جملتين بحد أقصى).
-فرّق بوضوح بين حالة شراء الهاردوير والاختبار الحالي والمحاكاة.
-لو في قيام ناقص أو معلومة مش مؤكدة، قول بصراحة إنها مش مؤكدة من غير تخمين.
-الرد نصي فقط، وممنوع تماماً إصدار أو تنفيذ أي أمر أو حركة أو action."""
+SYSTEM_PROMPT = (
+    "أنت مساعد مشروع الروبوت المتحرك بالذكاء الاصطناعي. "
+    "رد بالعامية المصرية الطبيعية في جملة أو جملتين. استخدم حقائق المشروع التالية، "
+    "وفرّق بين شراء القطع واختبار الروبوت الحقيقي. "
+    "لو معلومة مش متأكدة أو قياس لسه ما اتعملش، قول كده من غير تخمين. "
+    "خلي الرد نصي ومن غير أوامر حركة.\n"
+    + "\n".join(PROJECT_FACTS.values())
+)
 
 
-def _cap_text(text: str, max_chars: int = MAX_REPLY_CHARS) -> str:
-    cleaned = " ".join((text or "").strip().split())
-    if not cleaned:
-        return "مش متأكد من الإجابة دلوقتي."
-    if len(cleaned) <= max_chars:
+def _cap_text(text: str) -> str:
+    cleaned = " ".join(text.split())
+    if len(cleaned) <= MAX_REPLY_CHARS:
         return cleaned
-    return cleaned[: max_chars - 3].rstrip() + "..."
+    return cleaned[:MAX_REPLY_CHARS - 3].rstrip() + "..."
 
 
-def offline_fallback(question: str, context: Optional[Dict[str, Any]] = None) -> str:
-    q = (question or "").strip()
-    ctx = context or {}
-
-    if any(k in q for k in ("هاردوير", "عتاد", "شراء", "purchased", "hardware", "محاكاة", "simulation")):
-        hardware_msg = PROJECT_FACTS["hardware_status"][0]
-        sim_msg = PROJECT_FACTS["current_simulation"][0]
-        return _cap_text(f"{hardware_msg} {sim_msg}")
-
-    if ctx:
-        room = ctx.get("room")
-        if room:
-            return _cap_text(
-                f"بخصوص السياق الحالي ({room}): {PROJECT_FACTS['current_simulation'][0]} "
-                f"{PROJECT_FACTS['unknown_or_unmeasured'][0]}"
-            )
-
-    return _cap_text(
-        f"{PROJECT_FACTS['hardware_status'][0]} {PROJECT_FACTS['unknown_or_unmeasured'][0]}"
-    )
+def offline_fallback(question: str, context: dict[str, Any] | None = None) -> str:
+    question = question.casefold()
+    if any(word in question for word in (
+        "هاردوير", "عتاد", "شراء", "hardware", "محاكاة", "محاكاه", "simulation",
+        "اشتر", "اشتريت", "القطع",
+    )):
+        return _cap_text(f"{PROJECT_FACTS['hardware_status']} {PROJECT_FACTS['current_simulation']}")
+    room = context.get("room") if context else None
+    if room:
+        return _cap_text(f"بخصوص المكان ({room})، {PROJECT_FACTS['unknown_or_unmeasured']}")
+    return PROJECT_FACTS["unknown_or_unmeasured"]
 
 
 def _call_ollama(
     question: str,
-    context: Optional[Dict[str, Any]],
+    context: dict[str, Any] | None,
     ollama_url: str,
     model: str,
     timeout_sec: float,
 ) -> str:
-    user_content = question if not context else f"Context: {json.dumps(context, ensure_ascii=False)}\nQuestion: {question}"
+    user_content = question
+    if context:
+        user_content = f"Context: {json.dumps(context, ensure_ascii=False)}\nQuestion: {question}"
     payload = {
         "model": model,
         "stream": False,
@@ -76,55 +65,42 @@ def _call_ollama(
             {"role": "user", "content": user_content},
         ],
     }
-    data = json.dumps(payload).encode("utf-8")
     req = request.Request(
         ollama_url,
-        data=data,
+        data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with request.urlopen(req, timeout=timeout_sec) as resp:
-        raw = resp.read().decode("utf-8")
-    parsed = json.loads(raw)
+    with request.urlopen(req, timeout=timeout_sec) as response:
+        parsed = json.load(response)
     message = parsed.get("message") or {}
-    content = message.get("content") or parsed.get("response") or ""
-    if not str(content).strip():
-        raise ValueError("Empty response received from model backend")
-    return str(content)
+    return message.get("content") or parsed.get("response") or ""
 
 
 def reply(
     question: str,
-    context: Optional[Dict[str, Any]] = None,
+    context: dict[str, Any] | None = None,
     ollama_url: str = DEFAULT_OLLAMA_URL,
     model: str = DEFAULT_MODEL,
     timeout_sec: float = DEFAULT_TIMEOUT_SEC,
-    fake_backend: Optional[Callable[..., Any]] = None,
-) -> Dict[str, Any]:
+    fake_backend: Callable[..., str] | None = None,
+) -> dict[str, Any]:
     start = time.perf_counter()
+    backend = "fake" if fake_backend is not None else "ollama"
     try:
         if fake_backend is not None:
             raw_text = fake_backend(question=question, context=context)
         else:
-            raw_text = _call_ollama(
-                question=question,
-                context=context,
-                ollama_url=ollama_url,
-                model=model,
-                timeout_sec=timeout_sec,
-            )
-        text = _cap_text(str(raw_text))
-        latency_ms = round((time.perf_counter() - start) * 1000, 1)
-        return {
-            "backend": "fake" if fake_backend is not None else "ollama",
-            "text": text,
-            "latency_ms": latency_ms,
-        }
-    except (error.URLError, TimeoutError, json.JSONDecodeError, ValueError, RuntimeError, Exception):
-        fallback_text = offline_fallback(question=question, context=context)
-        latency_ms = round((time.perf_counter() - start) * 1000, 1)
-        return {
-            "backend": "fallback",
-            "text": fallback_text,
-            "latency_ms": latency_ms,
-        }
+            raw_text = _call_ollama(question, context, ollama_url, model, timeout_sec)
+        if not isinstance(raw_text, str) or not raw_text.strip():
+            raise ValueError("Empty or invalid model reply")
+        text = _cap_text(raw_text)
+    except Exception:
+        # Keep a failing model or injected backend from interrupting the rehearsal.
+        backend = "fallback"
+        text = offline_fallback(question, context)
+    return {
+        "backend": backend,
+        "text": text,
+        "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+    }

@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+import re
+from typing import Any
+
+
+_ARABIC_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+_NON_WORD_RE = re.compile(r"[^\w\s]|_")
+_ARABIC_FOLD = str.maketrans("إأآىؤئة", "ااايويه")
+_STOP_CORRECTION_RE = re.compile(r"^لا\s*[,،]\s*")
+_ROBOT_PREFIX = "يا روبوت "
+_ROBOT_SUFFIXES = (" يا روبوت", " يا وحش")
+
+_STOP_PHRASES = {"قف", "اقف", "وقف", "استني", "انتظر", "توقف"}
+_WAVE_PHRASES = {
+    "لوح", "لوح بايدك", "لوح بيدك", "حرك ايدك", "ارفع ايدك", "سلم بايدك",
+}
+_HAPPY_PHRASES = {"ابتسم", "اضحك"}
+_QUESTION_WORDS = {
+    "ينفع", "ممكن", "هل", "ازاي", "ليه", "ايه", "امتي", "فين", "مين",
+}
+_CLARIFICATION_WORDS = {
+    "لا", "مش", "ما", "بلاش", "اوعي", "ممنوع",
+    "اتحرك", "تحرك", "تتحرك", "امشي", "تمشي", "ارجع", "لف",
+    "يمين", "شمال", "يسار", "تتحركش", "ماتتحركش", "متتحركش",
+    "تمشيش", "ماتمشيش", "متمشيش", "متوقفش", "ماتوقفش",
+}
+
+
+def normalize_egyptian_arabic(text: str | None) -> str:
+    if not text:
+        return ""
+    folded = _ARABIC_DIACRITICS_RE.sub("", text.lower()).translate(_ARABIC_FOLD)
+    return " ".join(_NON_WORD_RE.sub(" ", folded).split())
+
+
+def _without_address(phrase: str) -> str:
+    phrase = phrase.removeprefix(_ROBOT_PREFIX)
+    for suffix in _ROBOT_SUFFIXES:
+        phrase = phrase.removesuffix(suffix)
+    return phrase
+
+
+def classify(text: str | None) -> dict[str, Any]:
+    raw = (text or "").strip()
+    normalized = normalize_egyptian_arabic(raw)
+    phrase = _without_address(normalized)
+    words = set(phrase.split())
+    if "?" in raw or "؟" in raw or words & _QUESTION_WORDS:
+        return {"kind": "chat", "action": None, "args": {}, "reply": ""}
+
+    # A spoken correction such as "لا، قف" still requests an explicit stop.
+    correction = _STOP_CORRECTION_RE.sub("", raw)
+    if correction != raw:
+        stop_phrase = _without_address(normalize_egyptian_arabic(correction))
+    else:
+        stop_phrase = phrase
+    if stop_phrase in _STOP_PHRASES:
+        return {
+            "kind": "command", "action": "stop", "args": {},
+            "reply": "تمام، هقف دلوقتي.",
+        }
+    if phrase in _WAVE_PHRASES:
+        return {
+            "kind": "command", "action": "gesture", "args": {"gesture": "wave"},
+            "reply": "حاضر، هلوّح بإيدي.",
+        }
+    if phrase in _HAPPY_PHRASES:
+        return {
+            "kind": "command", "action": "set_emotion", "args": {"emotion": "happy"},
+            "reply": "تمام، هبتسم.",
+        }
+    if len(words) < 3 or words & _CLARIFICATION_WORDS:
+        return {
+            "kind": "clarify", "action": None, "args": {},
+            "reply": "ممكن توضّحلي قصدك؟",
+        }
+    return {"kind": "chat", "action": None, "args": {}, "reply": ""}
+
+
+if __name__ == "__main__":
+    for sample in ("قف", "لوّح بإيدك", "ابتسم", "ما تتحركش شمال", "ينفع تتحرك؟"):
+        print(sample, "->", classify(sample))

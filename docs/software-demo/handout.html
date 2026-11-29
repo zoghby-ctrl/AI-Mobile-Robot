@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Mobile Robot | Software demo handout</title>
+<link rel="icon" href="data:,">
+<style>
+  @page { size: A4; margin: 14mm; }
+
+  :root {
+    --ink: #142d3b;
+    --secondary: #364e5a;
+    --teal: #006052;
+    --rule: #a4bbb9;
+    --soft: #eef6f4;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto;
+    max-width: 810px;
+    padding: 28px 26px;
+    color: var(--ink);
+    font: 15px/1.42 "Segoe UI", Arial, sans-serif;
+  }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.025em; }
+  h2 { font-size: 17px; margin-bottom: 8px; line-height: 1.22; }
+  h3 { font-size: 14px; line-height: 1.25; }
+  header {
+    padding-bottom: 14px;
+    border-bottom: 3px solid var(--teal);
+  }
+  header p { margin-top: 5px; color: var(--secondary); font-size: 16px; }
+  section { margin-top: 18px; }
+  figure { margin: 0; }
+  .entry, .router, .branch, .future { border: 1px solid var(--rule); }
+  .entry, .router {
+    width: min(100%, 360px);
+    margin: 0 auto;
+    padding: 7px 12px;
+    text-align: center;
+  }
+  .router { background: var(--soft); border-color: var(--teal); }
+  .connector { width: 1px; height: 9px; margin: auto; background: var(--teal); }
+  .branches {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 9px;
+  }
+  .branches::before {
+    content: "";
+    position: absolute;
+    inset: 0 calc((100% - 20px) / 6) auto;
+    height: 1px;
+    background: var(--teal);
+  }
+  .branch {
+    position: relative;
+    padding: 8px 10px 9px;
+  }
+  .branch::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -10px;
+    width: 1px;
+    height: 9px;
+    background: var(--teal);
+  }
+  .branch h3 { color: var(--teal); }
+  .branch p { margin-top: 3px; }
+  .future {
+    padding: 7px 10px;
+    margin-top: 9px;
+    border-style: dashed;
+    color: var(--secondary);
+  }
+  .future strong { color: var(--ink); }
+  .run { margin-bottom: 6px; }
+  code { font: .94em Consolas, "Courier New", monospace; }
+  .run code { white-space: nowrap; }
+  .steps { margin: 0; padding-left: 22px; }
+  .steps li { margin: 5px 0; padding-left: 3px; }
+  bdi:lang(ar) { font-family: Tahoma, Arial, sans-serif; }
+  .notes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    padding-top: 11px;
+    border-top: 1px solid var(--rule);
+  }
+  .notes h2 { margin-bottom: 4px; }
+  footer {
+    margin-top: 15px;
+    color: var(--secondary);
+    font-size: 12px;
+  }
+  a { color: var(--teal); text-underline-offset: .15em; }
+
+  @media screen and (max-width: 530px) {
+    body { padding: 18px; }
+    h1 { font-size: 28px; }
+    .branches, .notes { grid-template-columns: 1fr; }
+    .branches::before, .branch::before { display: none; }
+  }
+  @media print {
+    body { padding: 0; max-width: none; font-size: 11.2pt; print-color-adjust: exact; }
+    section, figure, .notes { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AI Mobile Robot</h1>
+    <p>Egyptian Arabic software demo on a laptop</p>
+  </header>
+
+  <section aria-labelledby="flow-title">
+    <h2 id="flow-title">From input to result</h2>
+    <figure aria-label="Input routes through the intent matcher to simulation, Q and A, or clarification.">
+      <div class="entry">
+        <h3>Typed or spoken input</h3>
+        <p>Review the text after optional speech recognition.</p>
+      </div>
+      <div class="connector" aria-hidden="true"></div>
+      <div class="router">
+        <h3>Egyptian Arabic intent matcher</h3>
+      </div>
+      <div class="connector" aria-hidden="true"></div>
+      <div class="branches">
+        <div class="branch">
+          <h3>Supported command</h3>
+          <p>Validated v1 command &rarr; laptop simulator &rarr; preview and status</p>
+        </div>
+        <div class="branch">
+          <h3>Question</h3>
+          <p>Offline project notes or optional local model &rarr; caption</p>
+        </div>
+        <div class="branch">
+          <h3>Unclear instruction</h3>
+          <p>Ask for clarification &rarr; caption</p>
+        </div>
+      </div>
+      <figcaption class="future">
+        <strong>Future ESP32 boundary.</strong> A device adapter would carry commands and status between the laptop and ESP32. The ESP32 would enforce timeouts and STOP locally.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="rehearsal-title">
+    <h2 id="rehearsal-title">What to try</h2>
+    <p class="run">From the project folder, run <code>python -m pc.demo --open</code>.</p>
+    <ol class="steps">
+      <li><strong>Send a wave.</strong> Type <bdi lang="ar" dir="rtl">حرك إيدك</bdi>. The simulated arm waves while the wheels stay stopped.</li>
+      <li><strong>Ask a new question.</strong> Enter the audience’s question. Read the Egyptian Arabic caption and check that the last simulator action stays the wave.</li>
+      <li><strong>Lose the heartbeat.</strong> Click <strong>Rehearse link loss</strong> in the built-in preview. Wait for <strong>Heartbeat lost</strong> and <strong>Stopped</strong>, then click <strong>Reconnect</strong>. The wheels stay stopped.</li>
+    </ol>
+  </section>
+
+  <section class="notes" aria-label="Timing and verification">
+    <div>
+      <h2>Why split the work?</h2>
+      <p>The laptop handles language and optional speech. The receiving controller owns time-sensitive stops. In this demo, the laptop sends a heartbeat about every 250 ms and the simulated watchdog stops motion after 1,000 ms without one.</p>
+    </div>
+    <div>
+      <h2>What still needs measuring?</h2>
+      <p>The rehearsal verifies software behavior. The assembled robot still needs measurements of wheel direction and stopping time, joint travel and power under load, and checks of the display, camera, and audio.</p>
+    </div>
+  </section>
+
+  <footer>
+    <a href="https://github.com/zoghby-ctrl/AI-Mobile-Robot/blob/main/pc/demo/README.md">Demo run instructions</a>
+    &nbsp;&middot;&nbsp;
+    <a href="https://github.com/zoghby-ctrl/AI-Mobile-Robot/blob/main/protocols/README.md#runtime-order-and-clocks">v1 timing rules</a>
+  </footer>
+</main>
+</body>
+</html>

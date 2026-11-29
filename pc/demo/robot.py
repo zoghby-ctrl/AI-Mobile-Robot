@@ -51,7 +51,7 @@ def rejected(reason):
 
 
 class PreviewRobot:
-    """In-memory placeholder for issue #21, with no hardware transport."""
+    """In-memory rehearsal preview with no hardware transport."""
 
     source = "built-in"
 
@@ -90,6 +90,10 @@ class PreviewRobot:
             self._expire_motion(now)
             self._heartbeat = now
 
+    def tick(self):
+        with self._lock:
+            self._expire_motion(self._now())
+
     def status(self):
         with self._lock:
             now = self._now()
@@ -114,13 +118,13 @@ class PreviewRobot:
                 self._last_action = action
                 return accepted()
 
-            age_ms = int(self._wall_seconds() * 1000) - message["timestamp_ms"]
-            remaining = message["expires_ms"] - age_ms
-            if age_ms < 0 or remaining <= 0:
-                return rejected("invalid-timestamp" if age_ms < 0 else "expired-command")
             if self._last_seq is not None and message["seq"] <= self._last_seq:
                 return rejected("stale-sequence")
             if action in ("move", "turn"):
+                age_ms = int(self._wall_seconds() * 1000) - message["timestamp_ms"]
+                remaining = message["expires_ms"] - age_ms
+                if age_ms < 0 or remaining <= 0:
+                    return rejected("invalid-timestamp" if age_ms < 0 else "expired-command")
                 if not self._heartbeat_ok(now):
                     return rejected("heartbeat-lost")
                 self._linear = message.get("linear_mps", 0.0)
@@ -136,7 +140,7 @@ class PreviewRobot:
 
 
 class LoopbackRobot:
-    """Adapter for the team's future simulator on the same laptop."""
+    """Adapter for the team's simulator on the same laptop."""
 
     source = "external"
 

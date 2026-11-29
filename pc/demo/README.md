@@ -1,51 +1,53 @@
 # Robot Lab · Egyptian Arabic demo
 
-Run from the repository root with Python 3.11 or later.
+From the repository root, start the rehearsal with Python 3.11 or later and a browser.
 
 ```powershell
 python -m pc.demo --open
 ```
 
-The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open while you rehearse. Press Ctrl+C to stop the server. Use `--port 8010` if the default port is busy. Python and a browser are enough to run the simulator and the offline replies.
+The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open, or press Ctrl+C to stop. Use `--port 8010` if the default port is busy. The built-in preview and offline answers run without devices, internet or credentials.
 
-## What we'll show
+## Rehearse in this order
 
-| Say or do | What the audience sees |
+| Say or do | Expected result |
 | --- | --- |
-| Use the mic and say `حرك إيدك`. Review the transcript and send it. | The simulated robot moves its arm. You can type the same phrase if the mic is unavailable. |
-| Say or type `اتحرك`. | The simulated wheels move briefly and then stop. The movement comes from a fixed command with a short expiry. |
-| Ask `لو هنعرض الروبوت في مكان ضيق، نبدأ بإيه وليه؟`. Then ask `طب ولو الواي فاي فصل؟`. | With the local model ready, the robot answers the questions in text. The screen shows the reply source so the audience can tell when the model answered and when an offline reply was used. |
-| Run the connection-loss rehearsal and reconnect. | The simulated wheels stop about a second after the last heartbeat. Reconnecting keeps the wheels stopped. |
+| Type حرك إيدك and send it. Try ابتسم as well. | The simulated robot waves and smiles. The wheels stay still. |
+| Type ما تتحركش شمال. | The demo asks for clarification and sends no command. |
+| Ask the professor for a question in Egyptian Arabic. For example, إزاي نعرف إن الموتور هيستحمل وزن الروبوت؟ | A configured local model answers in a caption. Offline, the demo says what information it has. No simulator command is sent. |
+| Turn on **Simulate chat timeout** and ask again. | The transcript shows **Chat fallback** and an Arabic caption. Turn the switch off for the next question. |
+| Click **Rehearse link loss**, then **Stop** while the wheels are moving. | The preview moves briefly and stops on the explicit command. You can also type قف for the same stop path. The Stop button stays available during model replies. |
+| Wait for **Heartbeat lost**, then click **Reconnect**. Click **Rehearse link loss** again and let it run. | The watchdog stops the wheels about one second after the last heartbeat. Reconnect after the stop. Both speeds stay at zero until another explicit rehearsal step. |
 
-**What to say:** «هنتكلم مع الروبوت بالمصري. لو قلت له اتحرك، المحاكي ينفّذ حركة قصيرة. لو سألته ليه أو إزاي، الموديل يرد بالكلام. ولو إشارة المتابعة وقفت، المحاكي بيوقف العجل حتى لو الموديل لسه بيجهّز الرد.»
+Run the automated offline rehearsal and the simulator fixture check from a clean checkout.
 
-## Voice and local AI
+```powershell
+python -m unittest discover -s pc/demo -p "test_*.py" -v
+python pc/qa/blackbox_check.py --use-fixture
+```
 
-Try the mic and reply playback in the browser before presenting. Dictation uses the browser’s speech recognition in Egyptian Arabic (`ar-EG`). It needs permission, and some browsers send the audio to their recognition service. Read-aloud depends on having an Egyptian Arabic voice available. Visitors can type if speech is unavailable.
+## Optional voice and local model
 
-With Ollama running on the same laptop and a model already installed, start the demo with:
+With Ollama running and the selected tag already installed, launch:
 
 ```powershell
 python -m pc.demo --open --ollama-model qwen3:4b-instruct-2507-q4_K_M
 ```
 
-Use the actual tag from `ollama list` and add `--ollama-port` if your local server uses a different port. The tested Qwen tag answered an open question and a follow-up in about two seconds each after warming up. Dialect quality varied. Before presenting, check that the interface shows a local model reply and ask a fresh question. Model replies are separate from the small set of approved motion inputs. If the model is unavailable, times out, or fails a basic response check, the interface labels the fallback. The browser speech features are separate from the robot’s speech hardware in #26 and #27.
+Use the tag from `ollama list`. To rehearse a real connection failure, add `--ollama-port 9` if that port is unused. The same question should show **Chat fallback**. Offline, an unfamiliar question may get an honest “I don’t know.” Ask اللي شايفينه محاكاة؟ for an offline answer about the build.
 
-## Where to run it
+Browser dictation fills the text field for review before submission. It uses the browser’s Egyptian Arabic speech service, which may send audio to its provider. Read-aloud uses any Egyptian Arabic voice installed in the browser. The caption is always visible and the rehearsal works with typed input.
 
-Run the full demo on the team laptop for the presentation. The browser connects to the Python server on the same laptop, and Python calls local Ollama for open-ended questions. Each teammate can clone the private repo and run their own copy. Rehearse on the actual presentation laptop, including its microphone and speakers.
+## Team handoff
 
-GitHub stores and reviews the code. [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) can later host a separate project overview, screenshots, and a recording. Pages serves static files, so the Python API and local model stay on the laptop for the live demo.
+The preview ships with the demo. After the standalone simulator passes review, start it on loopback and run `python -m pc.demo --open --simulator-port 8765` to connect the browser demo to it. The demo accepts the simulator’s status, sends heartbeats every 250 ms, and uses its v1 command endpoint for wave, smile and STOP. The separate link-loss drive step is available in the built-in preview.
 
-## Team integration
-
-The default session uses temporary implementations inside this folder so the team can rehearse before the production modules merge. The in-memory robot follows the current draft from [protocol #20](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/20). With [simulator #21](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/21) running on loopback port 8765, try `python -m pc.demo --open --simulator-port 8765`. The adapter checks for simulation status at startup. Review the draft contract against the merged simulator when it lands.
-
-| Work to connect later | Current starting point |
+| Module | Integration |
 | --- | --- |
-| Egyptian Arabic intent matching | [#24](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/24) |
-| Chat backend and offline replies | [#25](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/25) |
-| Speech input and output | [#26](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/26) ([PR #33](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/33)), [#27](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/27) |
-| Operator dashboard | [#29](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/29) |
+| [v1 protocol PR #41](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/41) and [simulator issue #21](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/21) | The loopback adapter uses the merged protocol. The standalone simulator is still in review. |
+| [Intent PR #40](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/40) and [Q&A PR #39](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/39) | The demo uses the merged `classify` and `reply` functions. |
+| [Speech input PR #33](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/33) and [speech output PR #38](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/38) | The team can exercise `transcribe_wav` and `synthesize_wav` with the module fixtures. The browser rehearsal uses its optional voice controls while the real WAV backends are being checked. |
+| [Dashboard PR #37](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/37) and [offline QA PR #43](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/43) | Both use the shared status contract. The dashboard and independent runner can check the standalone simulator. |
+| [Drive control PR #42](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/42), [expressions PR #35](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/35), and [camera PR #36](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/36) | The browser shows a visual preview. Use the module checks during hardware bring-up. |
 
-The browser preview depicts the planned face, arms and chassis. The physical build still needs tests for motor direction and stop timing, servo travel, OLED wiring and refresh rate, and microphone and speaker quality.
+On the assembled robot, check motor direction, STOP and link-loss timing, servo travel, OLED operation, the real camera feed, and microphone and speaker quality.

@@ -301,8 +301,10 @@ function updateVoices() {
 }
 
 function renderControls() {
+  const builtIn = currentStatus?.simulator_source === "built-in";
   linkLoss.disabled =
-    !currentStatus || changingLink || currentStatus.heartbeat_paused;
+    !builtIn || changingLink || currentStatus.heartbeat_paused;
+  linkLoss.title = currentStatus && !builtIn ? "Available in the built-in preview" : "";
   reconnect.disabled =
     !currentStatus ||
     changingLink ||
@@ -410,7 +412,9 @@ async function restoreLink() {
   changingLink = true;
   renderControls();
   try {
-    await request("/api/reconnect", {});
+    const result = await request("/api/reconnect", {});
+    if (!result.accepted)
+      throw new Error("Wait for the watchdog to stop the wheels before reconnecting.");
     renderStatus(await request("/api/status"));
     message("REHEARSAL", "Heartbeat restored. The wheels are still stopped.");
   } catch (error) {

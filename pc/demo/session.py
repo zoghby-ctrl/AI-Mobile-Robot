@@ -3,14 +3,17 @@
 from threading import Event, Lock, Thread
 import time
 
-from .interaction import DEMO_MOVE_MS, DEMO_SPEED_MPS, classify
+from pc.intent.parser import classify
+
 from .localhost import LocalServiceError
+from .robot import PreviewRobot, rejected
 
 
 HEARTBEAT_INTERVAL = 0.25
+WATCHDOG_DEMO_SPEED = 0.12
+WATCHDOG_DEMO_TTL_MS = 1900
 TYPED_ACTIONS = {
     "stop": {}, "gesture": {"gesture": "wave"}, "set_emotion": {"emotion": "happy"},
-    "move": {"linear_mps": DEMO_SPEED_MPS},
 }
 
 
@@ -39,7 +42,9 @@ class DemoSession:
     def _keep_alive(self):
         while not self._closed.wait(HEARTBEAT_INTERVAL):
             with self._heartbeat_lock:
-                if not self._paused:
+                if self._paused:
+                    self._robot.tick()
+                else:
                     try:
                         self._robot.heartbeat()
                     except LocalServiceError:
@@ -74,25 +79,17 @@ class DemoSession:
 
     def _run_intent(self, action, args, reply):
         trace = ["Matched a supported command"]
-        if action == "move" and self._robot.source != "built-in":
-            return {
-                "kind": "command", "action": action,
-                "accepted": False, "reason": "built-in-preview-only",
-                "text": "الحركة بالكلام متاحة في المحاكي المدمج بس.",
-                "trace": [*trace, "Kept the motion preview on the built-in simulator"],
-            }
-        duration_ms = DEMO_MOVE_MS if action == "move" else 800
-        with self._command_lock:
-            receipt = self._submit(action, args, expires_ms=duration_ms)
+        if action == "stop":
+            receipt = self.stop()
+        else:
+            with self._command_lock:
+                receipt = self._submit(action, args)
         trace.append("Received the simulator acknowledgment" if receipt["accepted"] else "Simulator rejected the command")
-        result = {
+        return {
             "kind": "command", "action": action,
             "text": reply if receipt["accepted"] else "المحاكي ما نفذش الأمر.",
             "trace": trace, **receipt,
         }
-        if action == "move" and receipt["accepted"]:
-            result["duration_ms"] = duration_ms
-        return result
 
     def _submit(self, action, args, *, expires_ms=800):
         # Call with the command lock held. Stop does not need a status round trip
@@ -113,15 +110,23 @@ class DemoSession:
             return self._submit("stop", {})
 
     def demonstrate_link_loss(self):
+        if not isinstance(self._robot, PreviewRobot):
+            return rejected("built-in-preview-only")
         with self._command_lock, self._heartbeat_lock:
+            if self._paused:
+                return rejected("heartbeat-already-paused")
             self._robot.heartbeat()
-            receipt = self._submit("move", {"linear_mps": 0.12}, expires_ms=1900)
+            receipt = self._submit(
+                "move", {"linear_mps": WATCHDOG_DEMO_SPEED}, expires_ms=WATCHDOG_DEMO_TTL_MS,
+            )
             if receipt["accepted"]:
                 self._paused = True
             return receipt
 
     def reconnect(self):
         with self._heartbeat_lock:
+            if self._paused and self._robot.status()["heartbeat_ok"]:
+                return rejected("watchdog-pending")
             self._robot.heartbeat()
             self._paused = False
         return {"accepted": True, "reason": None}

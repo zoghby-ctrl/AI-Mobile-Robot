@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#110e1b" />
+    <title>Robot Lab | Egyptian Arabic Robot Demo</title>
+    <link rel="stylesheet" href="/demo.css" />
+    <script defer src="/demo.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="shell top-inner">
+        <span class="brand"
+          ><span class="brand-mark" aria-hidden="true"></span> Robot Lab</span
+        >
+        <span class="top-note"
+          >Computer Architecture <span aria-hidden="true">/</span> Live
+          rehearsal</span
+        >
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="intro" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">INTERACTIVE MOBILE ROBOT</p>
+          <h1 id="page-title" lang="ar-eg" dir="rtl">اتكلم مع الروبوت</h1>
+          <p class="intro-note" lang="ar-eg" dir="rtl">
+            اسأله سؤال بالمصري، أو جرّب تخليه يلوّح بإيده.
+          </p>
+        </div>
+        <div class="mode-chip">
+          <i aria-hidden="true"></i> Laptop simulation
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="panel simulator" aria-labelledby="sim-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="sim-title">Robot stage</h2>
+              <p id="source">Connecting to the laptop simulator</p>
+            </div>
+            <span id="heartbeat" class="status-chip" aria-live="polite"
+              >Connecting</span
+            >
+          </div>
+
+          <div class="stage" id="stage" aria-label="Animated robot">
+            <span class="stage-label" aria-hidden="true">SIMULATOR FEED</span>
+            <span class="stage-face" id="face-label">IDLE</span>
+            <div class="floor" aria-hidden="true"></div>
+            <div class="robot" aria-hidden="true">
+              <div class="rover-shadow"></div>
+              <div class="wheel wheel-back left"></div>
+              <div class="wheel wheel-back right"></div>
+              <div class="wheel wheel-front left"></div>
+              <div class="wheel wheel-front right"></div>
+              <div class="chassis"><span></span><span></span></div>
+              <div class="neck"></div>
+              <div class="arm arm-left"></div>
+              <div class="arm arm-right"></div>
+              <div class="torso">
+                <div class="torso-plate">
+                  <span></span><span></span><span></span>
+                </div>
+                <div class="torso-tag">R01</div>
+              </div>
+              <div class="head">
+                <div class="face">
+                  <span class="eye eye-left"></span
+                  ><span class="eye eye-right"></span>
+                  <span class="mouth"></span>
+                </div>
+              </div>
+            </div>
+            <span id="motion-note" class="motion-note" aria-live="polite"
+              >Waiting for status</span
+            >
+          </div>
+
+          <div class="telemetry" aria-label="Simulator telemetry">
+            <div>
+              <span>Drive state</span><strong id="drive-value">—</strong>
+            </div>
+            <div>
+              <span>Wheel speed</span><strong id="speed-value">—</strong>
+            </div>
+            <div>
+              <span>Last command</span><strong id="action-value">—</strong>
+            </div>
+          </div>
+          <div class="link-controls">
+            <button id="link-loss" type="button" class="button secondary" disabled>
+              Rehearse link loss
+            </button>
+            <button id="reconnect" type="button" class="button quiet" disabled>
+              Reconnect
+            </button>
+            <button id="stop" type="button" class="button stop">Stop</button>
+          </div>
+        </section>
+
+        <section class="panel interaction" aria-labelledby="interaction-title">
+          <div class="panel-head">
+            <div>
+              <h2 id="interaction-title">Conversation</h2>
+              <p>Egyptian Arabic · Speak or type</p>
+            </div>
+            <span id="chat-mode" class="status-chip mode-tag">Connecting</span>
+          </div>
+          <div class="quick" aria-label="Conversation starters">
+            <button type="button" data-phrase="حرك إيدك" lang="ar-eg" dir="rtl">
+              حرك إيدك
+            </button>
+            <button type="button" data-phrase="ابتسم" lang="ar-eg" dir="rtl">
+              ابتسم
+            </button>
+            <button
+              type="button"
+              data-phrase="لو الواي فاي فصل، إيه اللي يحصل؟"
+              lang="ar-eg"
+              dir="rtl"
+            >
+              لو الواي فاي فصل، إيه اللي يحصل؟
+            </button>
+            <button
+              type="button"
+              data-phrase="اللي شايفينه محاكاة؟ وإيه اللي اتجرّب على القطع؟"
+              lang="ar-eg"
+              dir="rtl"
+            >
+              إيه اللي اتجرّب على القطع؟
+            </button>
+          </div>
+          <div
+            id="transcript"
+            class="transcript"
+            role="log"
+            aria-label="Conversation"
+            tabindex="0"
+          >
+            <article class="message incoming">
+              <span class="message-label">ROBOT</span>
+              <p lang="ar-eg" dir="rtl">
+                أهلاً! تحب تسألني عن الروبوت، ولا نجرب حركة سوا؟
+              </p>
+            </article>
+          </div>
+
+          <div class="composer">
+            <form id="ask-form">
+              <label class="sr-only" for="phrase" lang="ar-eg"
+                >اكتب سؤالك أو قول عايز الروبوت يعمل إيه</label
+              >
+              <input
+                id="phrase"
+                name="phrase"
+                type="text"
+                placeholder="اكتب سؤالك هنا…"
+                lang="ar-eg"
+                dir="auto"
+                maxlength="200"
+                autocomplete="off"
+                required
+              />
+              <button
+                id="speak"
+                type="button"
+                class="button mic"
+                aria-pressed="false"
+                aria-describedby="voice-help"
+                disabled
+              >
+                <span class="mic-icon" aria-hidden="true"></span
+                ><span id="speak-label" lang="ar-eg">اتكلم</span>
+              </button>
+              <button
+                id="send"
+                type="submit"
+                class="button primary"
+                lang="ar-eg"
+              >
+                إرسال <span aria-hidden="true">↗</span>
+              </button>
+            </form>
+            <p id="voice-help" class="voice-help" role="status">
+              Checking browser voice support…
+            </p>
+            <div class="conversation-options">
+              <label class="toggle" id="read-aloud-option" hidden>
+                <input id="read-aloud" type="checkbox" />
+                <span>Read replies aloud</span>
+              </label>
+              <label class="toggle">
+                <input id="timeout" type="checkbox" />
+                <span>Simulate chat timeout</span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="route-strip" aria-labelledby="route-title">
+        <div class="route-heading">
+          <h2 id="route-title">What happened</h2>
+          <p id="route-note" aria-live="polite">
+            Send a message to see how the demo handles it.
+          </p>
+        </div>
+        <ol class="route-steps" aria-label="Request path">
+          <li id="route-input"><span>Input</span><strong>Waiting</strong></li>
+          <li id="route-check"><span>Routing</span><strong>Waiting</strong></li>
+          <li id="route-result"><span>Result</span><strong>Waiting</strong></li>
+        </ol>
+      </section>
+
+      <footer class="footer">
+        <p>
+          Movement is simulated. Model replies stay separate from robot
+          controls.
+        </p>
+        <span>Runs on this laptop</span>
+      </footer>
+    </main>
+  </body>
+</html>

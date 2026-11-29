@@ -1,0 +1,2257 @@
+{
+  "format_version": 2,
+  "description": "Independent scenarios start in startup state. Steps share state; clocks are injected. expected.accepted/reason/state_changes are fixture metadata, not extra HTTP response fields.",
+  "scenarios": [
+    {
+      "name": "startup, accepted commands, duplicate detection and stop override",
+      "steps": [
+        {
+          "name": "startup telemetry",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "motion without heartbeat",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "heartbeat_timeout"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "heartbeat_timeout",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "heartbeat",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          },
+          "cases": [
+            "heartbeat"
+          ]
+        },
+        {
+          "name": "valid move",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": false,
+                "to": true
+              },
+              "linear_mps": {
+                "from": 0,
+                "to": 0.1
+              },
+              "last_action": {
+                "from": null,
+                "to": "move"
+              },
+              "last_seq": {
+                "from": null,
+                "to": 1
+              }
+            }
+          },
+          "cases": [
+            "valid_move"
+          ]
+        },
+        {
+          "name": "duplicate command preserves motion and seq",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.2
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "duplicate_seq"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "duplicate_seq",
+            "state_changes": {}
+          },
+          "cases": [
+            "duplicate_command"
+          ]
+        },
+        {
+          "name": "lower seq preserves state",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 0,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "gesture",
+              "gesture": "wave"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "duplicate_seq"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "duplicate_seq",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "valid wave keeps active movement deadline",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 2,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "gesture",
+              "gesture": "wave"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "gesture",
+              "last_seq": 2,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "last_action": {
+                "from": "move",
+                "to": "gesture"
+              },
+              "last_seq": {
+                "from": 1,
+                "to": 2
+              }
+            }
+          },
+          "cases": [
+            "valid_wave"
+          ]
+        },
+        {
+          "name": "valid emotion",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 3,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "set_emotion",
+              "emotion": "happy"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "set_emotion",
+              "last_seq": 3,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "last_action": {
+                "from": "gesture",
+                "to": "set_emotion"
+              },
+              "last_seq": {
+                "from": 2,
+                "to": 3
+              },
+              "emotion": {
+                "from": "idle",
+                "to": "happy"
+              }
+            }
+          }
+        },
+        {
+          "name": "valid stop with duplicate seq",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 3,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "stop"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "stop",
+              "last_seq": 3,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": true,
+                "to": false
+              },
+              "linear_mps": {
+                "from": 0.1,
+                "to": 0
+              },
+              "last_action": {
+                "from": "set_emotion",
+                "to": "stop"
+              }
+            }
+          },
+          "cases": [
+            "valid_stop"
+          ]
+        },
+        {
+          "name": "valid turn replaces linear movement",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 4,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "turn",
+              "angular_rps": -0.8
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": -0.8,
+              "last_action": "turn",
+              "last_seq": 4,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": false,
+                "to": true
+              },
+              "angular_rps": {
+                "from": 0,
+                "to": -0.8
+              },
+              "last_action": {
+                "from": "stop",
+                "to": "turn"
+              },
+              "last_seq": {
+                "from": 3,
+                "to": 4
+              }
+            }
+          }
+        },
+        {
+          "name": "stale low-seq stop while moving",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 0,
+              "timestamp_ms": 1795262395000,
+              "expires_ms": 1000,
+              "action": "stop"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "stop",
+              "last_seq": 4,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": true,
+                "to": false
+              },
+              "angular_rps": {
+                "from": -0.8,
+                "to": 0
+              },
+              "last_action": {
+                "from": "turn",
+                "to": "stop"
+              }
+            }
+          }
+        },
+        {
+          "name": "expired stop without heartbeat",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 99,
+              "timestamp_ms": 1795262395000,
+              "expires_ms": 1000,
+              "action": "stop"
+            },
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "stop",
+              "last_seq": 4,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": true,
+                "to": false
+              }
+            }
+          }
+        },
+        {
+          "name": "future stop without heartbeat",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 99,
+              "timestamp_ms": 1795262410000,
+              "expires_ms": 1000,
+              "action": "stop"
+            },
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "stop",
+              "last_seq": 4,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "reconnect heartbeat does not reset seq",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "stop",
+              "last_seq": 4,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          }
+        },
+        {
+          "name": "reconnect duplicate rejected",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 4,
+              "timestamp_ms": 1795262401000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "duplicate_seq"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "stop",
+              "last_seq": 4,
+              "emotion": "happy"
+            },
+            "accepted": false,
+            "reason": "duplicate_seq",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "next seq succeeds despite stop seq 99",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 5,
+              "timestamp_ms": 1795262401000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": -0.25
+            },
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": -0.25,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 5,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": false,
+                "to": true
+              },
+              "linear_mps": {
+                "from": 0,
+                "to": -0.25
+              },
+              "last_action": {
+                "from": "stop",
+                "to": "move"
+              },
+              "last_seq": {
+                "from": 4,
+                "to": 5
+              }
+            }
+          }
+        },
+        {
+          "name": "zero move halts both velocities",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 6,
+              "timestamp_ms": 1795262401000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0
+            },
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 6,
+              "emotion": "happy"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": true,
+                "to": false
+              },
+              "linear_mps": {
+                "from": -0.25,
+                "to": 0
+              },
+              "last_seq": {
+                "from": 5,
+                "to": 6
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "syntax versus runtime rejection and sequence reuse",
+      "steps": [
+        {
+          "name": "heartbeat for rejection cases",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          }
+        },
+        {
+          "name": "unknown action",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "dance"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          },
+          "cases": [
+            "unknown_action"
+          ]
+        },
+        {
+          "name": "missing speed",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "move"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          },
+          "cases": [
+            "missing_argument"
+          ]
+        },
+        {
+          "name": "missing gesture",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "gesture"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "out-of-range linear speed",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.251
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          },
+          "cases": [
+            "out_of_range_speed"
+          ]
+        },
+        {
+          "name": "out-of-range angular speed",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "turn",
+              "angular_rps": -0.801
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "stop with unrelated speed",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "stop",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "invalid version stop cannot bypass schema",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 2,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "stop"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "missing envelope argument",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "action": "stop"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "unknown property",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "stop",
+              "pwm": 255
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "malformed JSON",
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "raw_body": "{",
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_json"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_json",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "nonempty heartbeat",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {
+              "seq": 1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_heartbeat"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_heartbeat",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "array heartbeat",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": [],
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_heartbeat"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_heartbeat",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "null heartbeat",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": null,
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_heartbeat"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_heartbeat",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "reserved look",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "look",
+              "pan_deg": 60,
+              "tilt_deg": -30
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "unsupported_action"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "unsupported_action",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "reserved speak",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "speak",
+              "text": "hello"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "unsupported_action"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "unsupported_action",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "point gesture excluded from demo schema",
+          "schema_valid": false,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "gesture",
+              "gesture": "point"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 400,
+            "body": {
+              "accepted": false,
+              "reason": "invalid_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "invalid_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "future motion",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400001,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "future_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "future_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "stale motion",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262398999,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "expired_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "expired_command",
+            "state_changes": {}
+          },
+          "cases": [
+            "stale_command"
+          ]
+        },
+        {
+          "name": "expired at exact TTL boundary",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262399000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 409,
+            "body": {
+              "accepted": false,
+              "reason": "expired_command"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": false,
+            "reason": "expired_command",
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "rejected seq remains available",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "move",
+              "linear_mps": 0.25
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.25,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": false,
+                "to": true
+              },
+              "linear_mps": {
+                "from": 0,
+                "to": 0.25
+              },
+              "last_action": {
+                "from": null,
+                "to": "move"
+              },
+              "last_seq": {
+                "from": null,
+                "to": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "turn resets linear velocity",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 2,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "turn",
+              "angular_rps": 0.8
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": 0.8,
+              "last_action": "turn",
+              "last_seq": 2,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "linear_mps": {
+                "from": 0.25,
+                "to": 0
+              },
+              "angular_rps": {
+                "from": 0,
+                "to": 0.8
+              },
+              "last_action": {
+                "from": "move",
+                "to": "turn"
+              },
+              "last_seq": {
+                "from": 1,
+                "to": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "heartbeat boundary, independent of command lifetime",
+      "steps": [
+        {
+          "name": "heartbeat begins watchdog",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          }
+        },
+        {
+          "name": "motion with 2000 ms TTL",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 2000,
+              "action": "move",
+              "linear_mps": 0.1
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": false,
+                "to": true
+              },
+              "linear_mps": {
+                "from": 0,
+                "to": 0.1
+              },
+              "last_action": {
+                "from": null,
+                "to": "move"
+              },
+              "last_seq": {
+                "from": null,
+                "to": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "heartbeat healthy at 999 ms",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262400999,
+            "monotonic_ms": 999
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0.1,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "heartbeat loss at 1000 ms halts movement",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": true,
+                "to": false
+              },
+              "moving": {
+                "from": true,
+                "to": false
+              },
+              "linear_mps": {
+                "from": 0.1,
+                "to": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "heartbeat alone never resumes motion",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262401001,
+            "monotonic_ms": 1001
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          }
+        },
+        {
+          "name": "no latent movement",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262401002,
+            "monotonic_ms": 1002
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "move",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "remaining TTL uses monotonic time despite wall clock jumps",
+      "steps": [
+        {
+          "name": "heartbeat",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          },
+          "cases": [
+            "heartbeat"
+          ]
+        },
+        {
+          "name": "aged motion has 200 ms remaining",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262399200,
+              "expires_ms": 1000,
+              "action": "turn",
+              "angular_rps": 0.4
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": 0.4,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": false,
+                "to": true
+              },
+              "angular_rps": {
+                "from": 0,
+                "to": 0.4
+              },
+              "last_action": {
+                "from": null,
+                "to": "turn"
+              },
+              "last_seq": {
+                "from": null,
+                "to": 1
+              }
+            }
+          }
+        },
+        {
+          "name": "forward wall clock jump does not expire early",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262500000,
+            "monotonic_ms": 100
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": 0.4,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": 0.4,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "backward wall clock jump does not extend TTL",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262300000,
+            "monotonic_ms": 199
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": 0.4,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": true,
+              "linear_mps": 0,
+              "angular_rps": 0.4,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "exact monotonic deadline halts both speeds",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262300000,
+            "monotonic_ms": 200
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "turn",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "moving": {
+                "from": true,
+                "to": false
+              },
+              "angular_rps": {
+                "from": 0.4,
+                "to": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "new simulator session resets sequence",
+      "steps": [
+        {
+          "name": "restart telemetry",
+          "request": {
+            "method": "GET",
+            "path": "/status",
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {}
+          }
+        },
+        {
+          "name": "heartbeat",
+          "request": {
+            "method": "POST",
+            "path": "/heartbeat",
+            "body": {},
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": null,
+              "last_seq": null,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": false,
+                "to": true
+              }
+            }
+          },
+          "cases": [
+            "heartbeat"
+          ]
+        },
+        {
+          "name": "seq zero accepted in new session",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 0,
+              "timestamp_ms": 1795262400000,
+              "expires_ms": 1000,
+              "action": "gesture",
+              "gesture": "greeting"
+            },
+            "unix_ms": 1795262400000,
+            "monotonic_ms": 0
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": true,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "gesture",
+              "last_seq": 0,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "last_action": {
+                "from": null,
+                "to": "gesture"
+              },
+              "last_seq": {
+                "from": null,
+                "to": 0
+              }
+            }
+          }
+        },
+        {
+          "name": "gesture none without heartbeat or freshness gate",
+          "schema_valid": true,
+          "request": {
+            "method": "POST",
+            "path": "/command",
+            "body": {
+              "version": 1,
+              "seq": 1,
+              "timestamp_ms": 1795262395000,
+              "expires_ms": 1000,
+              "action": "gesture",
+              "gesture": "none"
+            },
+            "unix_ms": 1795262401000,
+            "monotonic_ms": 1000
+          },
+          "expected": {
+            "http": 200,
+            "body": {
+              "accepted": true,
+              "reason": null
+            },
+            "status": {
+              "simulated": true,
+              "heartbeat_ok": false,
+              "moving": false,
+              "linear_mps": 0,
+              "angular_rps": 0,
+              "last_action": "gesture",
+              "last_seq": 1,
+              "emotion": "idle"
+            },
+            "accepted": true,
+            "reason": null,
+            "state_changes": {
+              "heartbeat_ok": {
+                "from": true,
+                "to": false
+              },
+              "last_seq": {
+                "from": 0,
+                "to": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

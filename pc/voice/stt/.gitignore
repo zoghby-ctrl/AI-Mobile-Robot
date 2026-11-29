@@ -1,0 +1,8 @@
+/fixtures/generated/
+/recordings/
+/models/
+*.bin
+*.pt
+*.onnx
+__pycache__/
+.pytest_cache/

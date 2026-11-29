@@ -1,0 +1,4 @@
+# Only needed for the real backend and mic recording.
+-r requirements.txt
+faster-whisper>=1.0
+sounddevice>=0.4

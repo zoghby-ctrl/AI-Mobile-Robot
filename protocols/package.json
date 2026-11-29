@@ -1,0 +1,8 @@
+{
+  "name": "robot-protocol-contract",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node verify.mjs", "audit": "node audit.mjs" },
+  "devDependencies": { "ajv": "8.20.0" }
+}

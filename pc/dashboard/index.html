@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot status (read-only)</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a1a; --muted:#666; --card:#f4f4f5; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16161a; --fg:#eee; --muted:#9a9aa3; --card:#222228; --ok:#4ade80; --bad:#f87171; --warn:#fbbf24; } }
+  body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--fg); max-width:560px; margin:2rem auto; padding:0 1rem; }
+  h1 { font-size:1.2rem; }
+  .banner { padding:.6rem .8rem; border-radius:6px; font-weight:600; margin:.6rem 0; border:2px solid var(--warn); color:var(--warn); }
+  .banner.hidden { display:none; }
+  #conn { font-size:1.4rem; font-weight:700; margin:.8rem 0; }
+  #conn.ok { color:var(--ok); } #conn.bad { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; background:var(--card); border-radius:6px; }
+  td { padding:.5rem .7rem; border-bottom:1px solid var(--bg); }
+  td:first-child { color:var(--muted); width:45%; }
+  td.na { color:var(--muted); font-style:italic; }
+  #meta { color:var(--muted); font-size:.85rem; margin-top:.8rem; }
+</style>
+</head>
+<body>
+<h1>Robot status <small>(read-only)</small></h1>
+<div id="b-sample" class="banner hidden">SAMPLE DATA: mock values, not from the robot or simulator.</div>
+<div id="b-sim" class="banner hidden">SIMULATED robot: not a physical device.</div>
+<div id="conn" class="bad">Connecting…</div>
+<div id="reason"></div>
+<table id="rows"></table>
+<div id="meta"></div>
+<script>
+const POLL_MS = 1000, FETCH_TIMEOUT_MS = 2500, NA = "unavailable";
+const $ = id => document.getElementById(id);
+const ROWS = [
+  ["Heartbeat", s => s.heartbeat_ok ? "OK" : "lost"],
+  ["Motion", s => s.moving ? "moving" : "stopped"],
+  ["Linear speed", s => s.linear_mps.toFixed(2) + " m/s"],
+  ["Angular speed", s => s.angular_rps.toFixed(2) + " rad/s"],
+  ["Last action", s => s.last_action === null ? "none yet" : s.last_action],
+  ["Last seq", s => s.last_seq === null ? "none yet" : String(s.last_seq)],
+  ["Face emotion", s => s.emotion],
+];
+function render(env, note) {
+  const ok = env.state === "ok", s = env.status;
+  $("b-sample").classList.toggle("hidden", env.source !== "sample");
+  $("b-sim").classList.toggle("hidden", !(ok && s.simulated));
+  const conn = $("conn");
+  conn.textContent = ok ? "Connected" : env.state === "invalid" ? "Invalid response" : "Disconnected";
+  conn.className = ok ? "ok" : "bad";
+  $("reason").textContent = ok ? "" : (env.reason || "");
+  const table = $("rows");
+  table.textContent = "";
+  for (const [name, fmt] of ROWS) {
+    const tr = table.insertRow(), a = tr.insertCell(), b = tr.insertCell();
+    a.textContent = name;
+    b.textContent = ok ? fmt(s) : NA;
+    if (!ok) b.className = "na";
+  }
+  const bits = ["Updated " + new Date().toLocaleTimeString()];
+  if (env.frame_label) bits.push("sample frame: " + env.frame_label);
+  if (note) bits.push(note);
+  $("meta").textContent = bits.join(" · ");
+}
+async function poll() {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const r = await fetch("/api/status", { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    render(await r.json());
+  } catch (e) {
+    // Request failed: show the loss immediately, never keep stale values.
+    render({ source: "live", state: "disconnected", status: null,
+             reason: "dashboard server unreachable (" + e.message + ")" });
+  } finally {
+    clearTimeout(timer);
+    setTimeout(poll, POLL_MS);
+  }
+}
+poll();
+</script>
+</body>
+</html>

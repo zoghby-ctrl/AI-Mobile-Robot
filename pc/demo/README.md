@@ -38,6 +38,16 @@ Use the tag from `ollama list`. To rehearse a real connection failure, add `--ol
 
 Browser dictation fills the text field for review before submission. It uses the browser’s Egyptian Arabic speech service, which may send audio to its provider. Read-aloud uses any Egyptian Arabic voice installed in the browser. The caption is always visible and the rehearsal works with typed input.
 
+To exercise the team’s WAV adapters, install the optional STT dependencies and run the synthetic fixture rehearsal once:
+
+```powershell
+python -m pip install -r pc/voice/stt/requirements.txt
+python pc/voice/stt/scripts/make_fixtures.py
+python -m pc.demo --wav-input pc/voice/stt/fixtures/generated/stop.wav --wav-output "$env:TEMP/robot-reply.wav"
+```
+
+Review the transcript before pressing Enter. You can also type a replacement. The terminal prints the reply as a caption. The optional output is a synthetic tone for checking the audio path. For a local Whisper transcript, follow the [STT setup](../voice/stt/README.md).
+
 ## Team handoff
 
 The preview ships with the demo. After the standalone simulator passes review, start it on loopback and run `python -m pc.demo --open --simulator-port 8765` to connect the browser demo to it. The demo accepts the simulator’s status, sends heartbeats every 250 ms, and uses its v1 command endpoint for wave, smile and STOP. The separate link-loss drive step is available in the built-in preview.
@@ -46,7 +56,7 @@ The preview ships with the demo. After the standalone simulator passes review, s
 | --- | --- |
 | [v1 protocol PR #41](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/41) and [simulator issue #21](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/21) | The loopback adapter uses the merged protocol. The standalone simulator is still in review. |
 | [Intent PR #40](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/40) and [Q&A PR #39](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/39) | The demo uses the merged `classify` and `reply` functions. |
-| [Speech input PR #33](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/33) and [speech output PR #38](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/38) | The team can exercise `transcribe_wav` and `synthesize_wav` with the module fixtures. The browser rehearsal uses its optional voice controls while the real WAV backends are being checked. |
+| [Speech input PR #33](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/33) and [speech output PR #38](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/38) | The optional terminal rehearsal uses `transcribe_wav` and `synthesize_wav`. The browser also supports optional dictation and read-aloud. |
 | [Dashboard PR #37](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/37) and [offline QA PR #43](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/43) | Both use the shared status contract. The dashboard and independent runner can check the standalone simulator. |
 | [Drive control PR #42](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/42), [expressions PR #35](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/35), and [camera PR #36](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/36) | The browser shows a visual preview. Use the module checks during hardware bring-up. |
 

@@ -41,6 +41,37 @@ def read_history(data):
     return history
 
 
+def rehearse_wav(demo, input_path, output_path):
+    transcript = ""
+    try:
+        from pc.voice.stt.stt import STTError, transcribe_wav
+    except ImportError:
+        print("WAV transcription is unavailable. You can still type.")
+    else:
+        try:
+            transcript = transcribe_wav(input_path)["text"]
+        except STTError as error:
+            print(f"WAV transcription failed: {error}")
+    if 1 <= len(transcript) <= MAX_TEXT_LENGTH:
+        print(f"Transcript: {transcript}")
+        text = input("Press Enter to use the transcript, or type a replacement: ").strip() or transcript
+    else:
+        text = input("Type a message in Egyptian Arabic: ").strip()
+    if not 1 <= len(text) <= MAX_TEXT_LENGTH:
+        raise ValueError(f"Enter between 1 and {MAX_TEXT_LENGTH} characters.")
+
+    result = demo.ask(text)
+    print(result["text"])
+    if output_path:
+        from pc.voice.tts.fake_backend import reply_with_optional_speech
+
+        audio = reply_with_optional_speech(result["text"], output_path, provider="fake")
+        if audio["speech_error"]:
+            print(f"Could not save the audio preview: {audio['speech_error']}")
+        else:
+            print(f"Saved a synthetic audio preview to {audio['speech']['path']}")
+
+
 class DemoHandler(BaseHTTPRequestHandler):
     def __init__(self, *args, demo, **kwargs):
         self.demo = demo
@@ -138,17 +169,32 @@ def main():
     parser.add_argument("--ollama-model", help="enable Q&A with a model already in local Ollama")
     parser.add_argument("--ollama-port", type=int, default=11434)
     parser.add_argument("--open", action="store_true", help="open the demo in your default browser")
+    parser.add_argument("--wav-input", type=Path, help="confirm one WAV transcript in the terminal")
+    parser.add_argument("--wav-output", type=Path, help="save a synthetic reply tone for the WAV rehearsal")
     args = parser.parse_args()
     ports = [args.port, args.ollama_port, args.simulator_port]
     if any(port is not None and not 1 <= port <= 65535 for port in ports):
         parser.error("ports must be between 1 and 65535")
     if args.simulator_port == args.port:
         parser.error("the demo and the simulator need separate ports")
+    if args.wav_output and not args.wav_input:
+        parser.error("--wav-output requires --wav-input")
+    if args.wav_input and args.open:
+        parser.error("--wav-input runs in the terminal and cannot be used with --open")
+    if args.wav_output and args.wav_output.resolve() == args.wav_input.resolve():
+        parser.error("the input and output WAV files need separate paths")
 
     try:
         robot = LoopbackRobot(args.simulator_port) if args.simulator_port is not None else PreviewRobot()
         robot.status()
         demo = DemoSession(robot, Chat(args.ollama_model, args.ollama_port))
+        if args.wav_input:
+            demo.start()
+            try:
+                rehearse_wav(demo, args.wav_input, args.wav_output)
+            finally:
+                demo.close()
+            return
         with ThreadingHTTPServer(("127.0.0.1", args.port), partial(DemoHandler, demo=demo)) as server:
             demo.start()
             try:
@@ -161,8 +207,8 @@ def main():
                 demo.close()
     except KeyboardInterrupt:
         return
-    except (OSError, LocalServiceError) as error:
-        parser.exit(1, f"Could not start the demo: {error}\n")
+    except (OSError, LocalServiceError, EOFError, ValueError) as error:
+        parser.exit(1, f"Could not run the demo: {error}\n")
 
 
 if __name__ == "__main__":

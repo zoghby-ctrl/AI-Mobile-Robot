@@ -1,22 +1,32 @@
 # Laptop robot simulator (issue #21)
 
-Python 3.11+, standard library only. No internet, model or devices needed. Listens on `127.0.0.1:8765`. HTTP request bodies are limited to 16 KiB.
+Python 3.11+ and its standard library are enough. The simulator listens on 127.0.0.1:8765 and stores its state in memory.
 
-Run it (from the repo root):
+```powershell
+python pc/simulator/simulator.py
+```
 
-    python pc/simulator/simulator.py            # add --port N, --verbose for heartbeats
+Use `--port` to choose a different port or `--verbose` to log every heartbeat. Press Ctrl+C to shut down.
 
-Checks:
+## Verify the simulator
 
-    python -m unittest discover -s pc/simulator -v
-    python pc/simulator/demo.py
+From the repository root, run the unit tests and the self-contained HTTP rehearsal.
 
-Manual, with the simulator running (PowerShell: use `curl.exe`; `NOW` = current Unix ms):
+```powershell
+python -m unittest discover -s pc/simulator -v
+python pc/simulator/demo.py
+```
 
-    curl -X POST localhost:8765/heartbeat -d "{}"
-    curl -X POST localhost:8765/command -d '{"version":1,"type":"move","seq":1,"timestamp_ms":NOW,"expires_ms":5000,"linear_mps":0.2}'
-    curl localhost:8765/status
+The tests replay the shared protocol fixtures over HTTP and verify that both the watchdog and the move deadline stop motion while no requests are being sent. The rehearsal sends heartbeats every 250 ms, pauses them, checks that reconnect leaves motion stopped, and sends a fresh command followed by STOP.
 
-Rejections: malformed request -> HTTP 400, oversized body -> HTTP 413, runtime refusal -> HTTP 409. Responses use `{"accepted": false, "reason": "<code>"}`.
+With a fresh simulator running separately, run the independent QA checks against it.
 
-Codes: invalid_json, invalid_content_length, payload_too_large, invalid_envelope, unsupported_version, unknown_command, invalid_seq, invalid_timestamp, invalid_expires, invalid_linear_mps, linear_mps_out_of_range, invalid_angular_rps, angular_rps_out_of_range, invalid_gesture, invalid_emotion, invalid_heartbeat; runtime codes: future_timestamp, expired, duplicate_seq, heartbeat_timeout.
+```powershell
+python pc/qa/blackbox_check.py --base-url http://127.0.0.1:8765 --fresh
+```
+
+## HTTP behavior
+
+The [v1 protocol](../../protocols/README.md) defines the flat `action` envelope, units, motion limits and acknowledgments. The heartbeat and lifetime checks apply to move and turn. A well-formed STOP clears both speeds immediately and keeps the last accepted sequence number. The watchdog uses a monotonic deadline and stops motion once the last heartbeat is 1,000 ms old. Renewing the heartbeat leaves the wheels stopped until a fresh motion command arrives.
+
+Malformed JSON or a malformed command returns HTTP 400. Runtime rejections return HTTP 409. Requests with an invalid content length return HTTP 400 `invalid_content_length`. The server returns HTTP 413 `payload_too_large` for a request body over 16 KiB.

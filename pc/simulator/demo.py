@@ -18,9 +18,10 @@ beating = threading.Event()
 
 def call(path, body=None):
     req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
-                                 method="GET" if body is None else "POST")
+                                 method="GET" if body is None else "POST",
+                                 headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(req, timeout=2) as r:
             return r.status, json.load(r)
     except urllib.error.HTTPError as e:
         return e.code, json.load(e)
@@ -34,9 +35,9 @@ def heartbeats():
 
 
 def command(name, seq, **params):
-    return call("/command", {"version": 1, "type": name, "seq": seq,
-                             "timestamp_ms": int(time.time() * 1000),
-                             "expires_ms": 5000, **params})
+    return call("/command", {"version": 1, "action": name, "seq": seq,
+                             "timestamp_ms": time.time_ns() // 1_000_000,
+                             "expires_ms": 1900, **params})
 
 
 def step(label, got, want):
@@ -64,8 +65,9 @@ step("heartbeats stopped -> idle", (st["heartbeat_ok"], st["moving"], st["linear
      (False, False, 0.0, 0.0))
 beating.set(); time.sleep(0.3)
 step("heartbeat back, still idle", call("/status")[1]["moving"], False)
-step("fresh command resumes", command("turn", 2, angular_rps=1.0)[0], 200)
+step("fresh command resumes", command("turn", 2, angular_rps=0.6)[0], 200)
 step("stop is immediate", (command("stop", 3)[0], call("/status")[1]["moving"]), (200, False))
 step("stop did not advance seq", call("/status")[1]["last_seq"], 2)
 print("ALL CHECKS PASSED")
 server.shutdown()
+server.server_close()

@@ -47,6 +47,14 @@ class HttpLimitsTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(body, {"accepted": True, "reason": None})
 
+    def test_malformed_json_uses_shared_reason(self):
+        for raw in (b"", b"{", b'{"confidence": NaN}'):
+            with self.subTest(raw=raw):
+                self.assertEqual(
+                    self.post_raw("/command", raw),
+                    (400, {"accepted": False, "reason": "invalid_json"}),
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

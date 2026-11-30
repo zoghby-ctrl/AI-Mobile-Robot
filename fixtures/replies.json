@@ -1,0 +1,31 @@
+{
+  "description": "Golden metadata captured from the existing fake backend. WAVs are generated locally, not committed. Tones are test signals, not Arabic speech.",
+  "replies": [
+    {
+      "reply_id": "reply-052-01",
+      "caption": "أهلاً بيك، أنا جاهز أساعدك.",
+      "filename": "reply-052-01.wav",
+      "expected_wav": {
+        "channels": 1,
+        "sample_width_bytes": 2,
+        "sample_rate_hz": 16000,
+        "compression": "NONE",
+        "frame_count": 17280,
+        "sha256": "e1420237aaf3a7d84cbb6e9aadd02294b626eda83aac2e001e7fcb2125fecfa7"
+      }
+    },
+    {
+      "reply_id": "reply-052-02",
+      "caption": "الاتصال رجع، والعجل لسه واقف",
+      "filename": "reply-052-02.wav",
+      "expected_wav": {
+        "channels": 1,
+        "sample_width_bytes": 2,
+        "sample_rate_hz": 16000,
+        "compression": "NONE",
+        "frame_count": 17920,
+        "sha256": "8650e59dc95b8309126789a7bbdbf7f52b5bfead3bcd3542d44e5b84bbe00f13"
+      }
+    }
+  ]
+}

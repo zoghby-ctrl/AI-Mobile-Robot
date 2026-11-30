@@ -172,25 +172,42 @@ def reply_with_optional_speech(
     text,
     output_path,
     play_audio=False,
-    provider=None
+    provider=None,
+    playback=None,
 ):
-    """Keep the text reply available even if speech fails."""
+    """Return the original caption and an explicit synthesis/playback status.
+
+    An injected playback callback receives the generated WAV path. It may
+    return None on success, or report failure by raising or returning False.
+    """
 
     try:
         result = synthesize_wav(text, output_path, provider)
-
-        if play_audio:
-            play_wav(result["path"])
-
-        return {
-            "text": text,
-            "speech": result,
-            "speech_error": None,
-        }
 
     except Exception as exc:
         return {
             "text": text,
             "speech": None,
-            "speech_error": str(exc),
+            "speech_error": str(exc) or type(exc).__name__,
+            "status": "synthesis_failed",
         }
+
+    if play_audio:
+        try:
+            player = play_wav if playback is None else playback
+            if player(result["path"]) is False:
+                raise RuntimeError("Playback callback reported failure.")
+        except Exception as exc:
+            return {
+                "text": text,
+                "speech": result,
+                "speech_error": str(exc) or type(exc).__name__,
+                "status": "playback_failed",
+            }
+
+    return {
+        "text": text,
+        "speech": result,
+        "speech_error": None,
+        "status": "played" if play_audio else "audio_ready",
+    }

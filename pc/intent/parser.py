@@ -10,6 +10,11 @@ _ARABIC_FOLD = str.maketrans("إأآىؤئة", "ااايويه")
 _STOP_CORRECTION_RE = re.compile(r"^لا\s*[,،]\s*")
 _ROBOT_PREFIX = "يا روبوت "
 _ROBOT_SUFFIXES = (" يا روبوت", " يا وحش")
+_POLITE_FORMS = ("لو سمحت", "من فضلك")
+# A quoted command is being mentioned, so it must not run.
+_QUOTE_RE = re.compile(r"""["'`«»‹›‘’‚“”„]""")
+_SEQUENCE_WORD = " وبعدين "
+_VAGUE_PHRASES = {"اعمل الحركه دي"}
 
 _STOP_PHRASES = {"قف", "اقف", "وقف", "استني", "انتظر", "توقف"}
 _WAVE_PHRASES = {
@@ -41,10 +46,29 @@ def _without_address(phrase: str) -> str:
     return phrase
 
 
+def _without_politeness(phrase: str) -> str:
+    for form in _POLITE_FORMS:
+        phrase = phrase.removeprefix(f"{form} ").removesuffix(f" {form}")
+    return phrase
+
+
+def _command_phrase(normalized: str) -> str:
+    # Address and polite words may come in either order around a command.
+    phrase = _without_politeness(_without_address(normalized))
+    return _without_address(phrase)
+
+
+def _clarify() -> dict[str, Any]:
+    return {
+        "kind": "clarify", "action": None, "args": {},
+        "reply": "ممكن توضّحلي قصدك؟",
+    }
+
+
 def classify(text: str | None) -> dict[str, Any]:
     raw = (text or "").strip()
     normalized = normalize_egyptian_arabic(raw)
-    phrase = _without_address(normalized)
+    phrase = _command_phrase(normalized)
     words = set(phrase.split())
     if "?" in raw or "؟" in raw or words & _QUESTION_WORDS:
         return {"kind": "chat", "action": None, "args": {}, "reply": ""}
@@ -52,9 +76,17 @@ def classify(text: str | None) -> dict[str, Any]:
     # A spoken correction such as "لا، قف" still requests an explicit stop.
     correction = _STOP_CORRECTION_RE.sub("", raw)
     if correction != raw:
-        stop_phrase = _without_address(normalize_egyptian_arabic(correction))
+        stop_phrase = _command_phrase(normalize_egyptian_arabic(correction))
     else:
         stop_phrase = phrase
+    known = _STOP_PHRASES | _WAVE_PHRASES | _HAPPY_PHRASES
+    quoted_command = bool(_QUOTE_RE.search(raw)) and (stop_phrase in known or phrase in known)
+    sequence = _SEQUENCE_WORD in phrase and any(
+        part in known for part in phrase.split(_SEQUENCE_WORD)
+    )
+    if quoted_command or sequence or phrase in _VAGUE_PHRASES:
+        return _clarify()
+
     if stop_phrase in _STOP_PHRASES:
         return {
             "kind": "command", "action": "stop", "args": {},
@@ -71,10 +103,7 @@ def classify(text: str | None) -> dict[str, Any]:
             "reply": "تمام، هبتسم.",
         }
     if len(words) < 3 or words & _CLARIFICATION_WORDS:
-        return {
-            "kind": "clarify", "action": None, "args": {},
-            "reply": "ممكن توضّحلي قصدك؟",
-        }
+        return _clarify()
     return {"kind": "chat", "action": None, "args": {}, "reply": ""}
 
 

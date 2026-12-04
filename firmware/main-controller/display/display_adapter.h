@@ -1,7 +1,5 @@
-
 #pragma once
 
-#include <Arduino.h>
 #include "display_config.h"
 
 #if OLED_DISPLAY_ENABLED
@@ -19,7 +17,9 @@ public:
 
     void begin();
     void setFace(Face face);
+    // Store up to 31 bytes. Passing nullptr clears the text.
     void setStatus(const char* text);
+    // An updated frame is sent over SPI before this call returns.
     void update();
 
 private:

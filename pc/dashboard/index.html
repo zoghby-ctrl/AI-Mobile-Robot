@@ -18,6 +18,12 @@
   td:first-child { color:var(--muted); width:45%; }
   td.na { color:var(--muted); font-style:italic; }
   #meta { color:var(--muted); font-size:.85rem; margin-top:.8rem; }
+  #history { margin-top:1.4rem; }
+  #history h2 { font-size:1rem; }
+  #events { list-style:none; padding:0; margin:0; }
+  #events li { padding:.55rem .7rem; margin:.35rem 0; background:var(--card); border-radius:6px; }
+  #events time { display:block; color:var(--muted); font-size:.78rem; }
+  #events .history-reason { color:var(--muted); font-size:.85rem; }
 </style>
 </head>
 <body>
@@ -28,6 +34,10 @@
 <div id="reason"></div>
 <table id="rows"></table>
 <div id="meta"></div>
+<section id="history">
+  <h2>Recent transitions <small>(history)</small></h2>
+  <ul id="events"><li>No transitions yet.</li></ul>
+</section>
 <script>
 const POLL_MS = 1000, FETCH_TIMEOUT_MS = 2500, NA = "unavailable";
 const $ = id => document.getElementById(id);
@@ -39,7 +49,34 @@ const ROWS = [
   ["Last action", s => s.last_action === null ? "none yet" : s.last_action],
   ["Last seq", s => s.last_seq === null ? "none yet" : String(s.last_seq)],
   ["Face emotion", s => s.emotion],
+  ["Stop reason", s => s.stop_reason || "not reported"],
 ];
+function renderHistory(events) {
+  const list = $("events");
+  list.textContent = "";
+  if (!events || !events.length) {
+    const item = document.createElement("li");
+    item.textContent = "No transitions yet.";
+    list.appendChild(item);
+    return;
+  }
+  for (const event of [...events].reverse()) {
+    const item = document.createElement("li");
+    const message = document.createElement("strong");
+    message.textContent = event.message;
+    const when = document.createElement("time");
+    when.dateTime = new Date(event.timestamp_ms).toISOString();
+    when.textContent = new Date(event.timestamp_ms).toLocaleTimeString();
+    item.append(message, when);
+    if (event.reason) {
+      const reason = document.createElement("div");
+      reason.className = "history-reason";
+      reason.textContent = "Reason: " + event.reason;
+      item.appendChild(reason);
+    }
+    list.appendChild(item);
+  }
+}
 function render(env, note) {
   const ok = env.state === "ok", s = env.status;
   $("b-sample").classList.toggle("hidden", env.source !== "sample");
@@ -48,6 +85,7 @@ function render(env, note) {
   conn.textContent = ok ? "Connected" : env.state === "invalid" ? "Invalid response" : "Disconnected";
   conn.className = ok ? "ok" : "bad";
   $("reason").textContent = ok ? "" : (env.reason || "");
+  if (Array.isArray(env.events)) renderHistory(env.events);
   const table = $("rows");
   table.textContent = "";
   for (const [name, fmt] of ROWS) {

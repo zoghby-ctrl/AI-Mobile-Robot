@@ -10,6 +10,8 @@ import argparse
 import json
 import math
 import time
+from collections import deque
+from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib import error as urlerror
@@ -20,6 +22,7 @@ DEFAULT_SIM_URL = "http://127.0.0.1:8765"
 DEFAULT_PORT = 8766
 LIVE_TIMEOUT_S = 1.0
 MAX_BODY = 64 * 1024
+MAX_HISTORY = 50
 
 
 def _is_num(v):
@@ -47,6 +50,8 @@ def validate_status(obj):
             return f"missing field: {key}"
         if not check(obj[key]):
             return f"invalid value for field: {key}"
+    if "stop_reason" in obj and obj["stop_reason"] is not None and not isinstance(obj["stop_reason"], str):
+        return "invalid value for field: stop_reason"
     return None
 
 
@@ -54,6 +59,54 @@ def envelope(source, state, status=None, reason=None, label=None):
     return {"source": source, "state": state, "status": status,
             "reason": reason, "frame_label": label,
             "server_time_ms": int(time.time() * 1000)}
+
+
+class TransitionHistory:
+    """Derive a bounded event history from successive read-only status envelopes."""
+    def __init__(self, limit=MAX_HISTORY, clock=None):
+        self.events = deque(maxlen=limit)
+        self.clock = clock or (lambda: int(time.time() * 1000))
+        self.previous_state = None
+        self.previous_moving = None
+        self.previous_action = None
+
+    def observe(self, env):
+        state = env.get("state")
+        status = env.get("status") if state == "ok" else None
+        timestamp_ms = env.get("server_time_ms")
+        if timestamp_ms is None:
+            timestamp_ms = self.clock()
+
+        def add(kind, message, reason=None):
+            event = {"kind": kind, "message": message, "timestamp_ms": timestamp_ms}
+            if reason:
+                event["reason"] = str(reason)
+            self.events.append(event)
+
+        if state in ("ok", "disconnected") and state != self.previous_state:
+            if state == "ok":
+                add("connected", "Connected")
+            else:
+                add("disconnected", "Disconnected", env.get("reason"))
+
+        # Last seen values survive gaps (disconnected or invalid), so recovery
+        # reports only what differs and an old action is not logged as new.
+        if status is not None:
+            moving = status["moving"]
+            action = status["last_action"]
+            if moving and not self.previous_moving:
+                add("moving", "Moving")
+            elif not moving and self.previous_moving:
+                add("stopped", "Stopped", status.get("stop_reason"))
+            if action is not None and action != self.previous_action:
+                add("action", f"Action: {action}")
+            self.previous_moving = moving
+            self.previous_action = action
+
+        # An invalid response says nothing about the link; keep the last link state.
+        if state in ("ok", "disconnected"):
+            self.previous_state = state
+        return list(self.events)
 
 
 def fetch_live(sim_url, timeout=LIVE_TIMEOUT_S):
@@ -102,6 +155,8 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8")}
 
 def make_server(mode, port=DEFAULT_PORT, sim_url=DEFAULT_SIM_URL, sample_path=None):
     sample = SampleSource(sample_path or HERE / "fixtures" / "sample_status.json") if mode == "sample" else None
+    history = TransitionHistory()
+    history_lock = Lock()
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, ctype, body):
@@ -115,7 +170,10 @@ def make_server(mode, port=DEFAULT_PORT, sim_url=DEFAULT_SIM_URL, sample_path=No
         def do_GET(self):
             path = self.path.split("?", 1)[0]
             if path == "/api/status":
-                env = sample.read() if sample else fetch_live(sim_url)
+                # Read and record together so an older reply cannot be recorded last.
+                with history_lock:
+                    env = sample.read() if sample else fetch_live(sim_url)
+                    env["events"] = history.observe(env)
                 self._send(200, "application/json", json.dumps(env).encode())
             elif path == "/api/mode":
                 self._send(200, "application/json", json.dumps({"mode": mode}).encode())

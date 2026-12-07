@@ -1,0 +1,95 @@
+{
+  "description": "Deterministic offline Q&A examples for issue #47. Captions are literal on purpose: a wording change must show up as a test diff. No model, network or hardware is needed.",
+  "questions": [
+    {
+      "id": "simulator-demonstrates",
+      "kind": "known",
+      "question": "المحاكي بيوضح إيه؟",
+      "context": null,
+      "offline_caption": "المحاكي بيوضح إن اللابتوب بيفهم الأمر ويبعت لوّح أو ابتسم أو قف، وإن العجل بيقف بعد حوالي ثانية لو النبض انقطع. ده على اللابتوب، مش على الروبوت الحقيقي."
+    },
+    {
+      "id": "fallback-meaning",
+      "kind": "known",
+      "question": "يعني إيه CHAT FALLBACK؟",
+      "context": null,
+      "offline_caption": "كابشن الاحتياطي معناه إن الموديل المحلي ما ردش أو رده كان فاضي أو اتأخر، فعرضنا رد جاهز من ملاحظات الفريق. ده نص بس ومفيش أمر اتبعت للمحاكي."
+    },
+    {
+      "id": "release-features",
+      "kind": "known",
+      "question": "إيه الميزات اللي النسخة دي بتعرضها؟",
+      "context": null,
+      "offline_caption": "النسخة دي بتعرض لوّح وابتسم وقف في المحاكي، وطلب توضيح لو الأمر مش واضح، وإجابات نصية بس، وتجربة قطع الاتصال. الحركة الحقيقية لسه ما اتجربتش على الروبوت."
+    },
+    {
+      "id": "hardware-status",
+      "kind": "known",
+      "question": "إيه حالة العتاد والهاردوير في المشروع دلوقتي؟",
+      "context": null,
+      "offline_caption": "الفريق اشترى قطع الروبوت، ولسه بيركبها ويختبرها بالتدريج. العرض الحالي محاكاة على اللابتوب، والردود النصية ما بتشغّلش الروبوت."
+    },
+    {
+      "id": "unknown",
+      "kind": "unknown",
+      "question": "لو الروبوت قابل عتبة باب في ممر ضيق نعمل إيه؟",
+      "context": null,
+      "offline_caption": "المعلومة دي لسه مش مؤكدة عندي، ومش هخمن."
+    },
+    {
+      "id": "unknown-with-room",
+      "kind": "unknown",
+      "question": "لو الروبوت قابل عتبة باب في ممر ضيق نعمل إيه؟",
+      "context": {
+        "room": "ممر"
+      },
+      "offline_caption": "بخصوص المكان (ممر)، المعلومة دي لسه مش مؤكدة عندي، ومش هخمن."
+    }
+  ],
+  "failure_modes": [
+    {
+      "id": "fake-raises",
+      "via": "fake",
+      "behavior": "raise"
+    },
+    {
+      "id": "fake-timeout",
+      "via": "fake",
+      "behavior": "timeout"
+    },
+    {
+      "id": "fake-empty",
+      "via": "fake",
+      "behavior": "empty"
+    },
+    {
+      "id": "fake-whitespace",
+      "via": "fake",
+      "behavior": "whitespace"
+    },
+    {
+      "id": "fake-not-text",
+      "via": "fake",
+      "behavior": "none"
+    },
+    {
+      "id": "stub-empty-reply",
+      "via": "stub",
+      "behavior": "empty"
+    },
+    {
+      "id": "stub-http-500",
+      "via": "stub",
+      "behavior": "error"
+    },
+    {
+      "id": "stub-timeout",
+      "via": "stub",
+      "behavior": "slow"
+    }
+  ],
+  "ordinary_replies": {
+    "fake_text": "ده رد تجريبي ثابت من الفيك.",
+    "stub_text": "ده رد من خادم محلي تجريبي."
+  }
+}

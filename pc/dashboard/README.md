@@ -46,6 +46,47 @@ values come from the simulator's `/status`:
 - **move / turn**: `moving` true, `linear_mps` / `angular_rps` non-zero, `last_action` and `last_seq` update.
 - **wave**: `last_action` shows the gesture; speeds stay zero.
 - **lost heartbeat**: `heartbeat_ok` false, `moving` false, both speeds 0.0 (per the issue's contract).
+- **link loss / recovery**: the connection-loss frame clears current values; the following recovery frame supplies a fresh status snapshot.
+
+## Transition history (issue #54)
+
+The Recent transitions list is derived from successive envelopes returned by the existing `/api/status` dashboard view (which reads only the simulator's `GET /status`). It records connection changes, moving/stopped changes, and non-null action changes. Identical consecutive snapshots do not add entries. The server retains at most 50 entries; previous entries remain visible as history while current status values are unavailable during disconnection. If the status source includes an optional string `stop_reason`, it is shown with the stopped event and in the current status table.
+
+### Try it locally
+
+Sample mode: run the sample command above, open the page and leave it open for
+about 25 seconds. The history is recorded only while the page (or another
+client) is polling.
+
+Live mode: start these in two terminals from the repo root, then open the page.
+
+    python pc/simulator/simulator.py
+    python pc/dashboard/dashboard_server.py --mode live
+
+In a third terminal, run the simulator-side script below with `python`. It moves
+for about 2 seconds and then waves. Stop and restart the simulator to see link
+loss and recovery.
+
+```python
+import json, time, urllib.request as u
+
+def post(path, body):
+    u.urlopen(u.Request("http://127.0.0.1:8765" + path, json.dumps(body).encode()))
+
+def command(seq, action, **args):
+    post("/command", {"version": 1, "seq": seq, "action": action,
+                      "timestamp_ms": int(time.time() * 1000), "expires_ms": 2000, **args})
+
+seq = json.load(u.urlopen("http://127.0.0.1:8765/status"))["last_seq"] or 0
+post("/heartbeat", {})
+command(seq + 1, "move", linear_mps=0.2)
+for _ in range(10):
+    time.sleep(0.2)
+    post("/heartbeat", {})
+command(seq + 2, "gesture", gesture="wave")
+```
+
+Changes shorter than the 1 second poll interval can be missed.
 
 ## Tests
 

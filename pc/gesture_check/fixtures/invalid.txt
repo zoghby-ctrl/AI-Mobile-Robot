@@ -1,0 +1,19 @@
+# Synthetic excerpt in expr_preview export order.
+0.000s  NONE → NEUTRAL
+0.000s  WAVE → MID
+0.200s  WAVE → SIDEWAYS
+0.500s  WAVE → LOW
+1.000s  WAVE → NEUTRAL
+0.000s  GREETING → UP
+0.400s  GREETING → MID
+0.800s  GREETING → NEUTRAL
+0.000s  servo → NEUTRAL
+--- WAVE ---
+0.000s  servo → MID
+0.200s  servo → HIGH
+0.500s  servo → LOW
+1.000s  servo → NEUTRAL
+--- GREETING ---
+0.000s  servo → UP
+0.400s  servo → MID
+0.800s  servo → NEUTRAL

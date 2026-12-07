@@ -1,11 +1,9 @@
 import argparse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
 import os
 import sys
-from threading import Event, Thread
 
 from chat import DEFAULT_MODEL, DEFAULT_OLLAMA_URL, MAX_REPLY_CHARS, PROJECT_FACTS, reply
+from qa_harness import STUB_PATHS, fake_backend_for, load_examples, ollama_stub
 
 
 QUESTIONS = (
@@ -25,7 +23,28 @@ def _failing_fake_backend(**_kwargs):
     raise RuntimeError("Simulated model failure")
 
 
+def _run_fixture_checks():
+    """Replay the fixture examples: every known and unknown question under every failure."""
+    examples = load_examples()
+    ordinary = examples["ordinary_replies"]
+    with ollama_stub(ordinary["stub_text"]) as (url, _state):
+        for question in examples["questions"]:
+            for mode in examples["failure_modes"]:
+                label = f"{question['id']} / {mode['id']}"
+                if mode["via"] == "fake":
+                    result = reply(question["question"], question["context"],
+                                   fake_backend=fake_backend_for(mode["behavior"]))
+                else:
+                    result = reply(question["question"], question["context"],
+                                   ollama_url=url + STUB_PATHS[mode["behavior"]], timeout_sec=0.25)
+                assert result["backend"] == "fallback", f"{label}: expected fallback"
+                assert result["text"] == question["offline_caption"], f"{label}: unexpected caption"
+                assert set(result) == {"backend", "text", "latency_ms"}, f"{label}: result shape changed"
+            print(f"[{question['id']}] {len(examples['failure_modes'])} failure modes -> fallback: {question['offline_caption']}")
+
+
 def _run_offline_checks():
+    _run_fixture_checks()
     known = reply(QUESTIONS[0][1], fake_backend=_failing_fake_backend)
     _expect("Known fact with failing fake", known, "fallback")
     assert PROJECT_FACTS["hardware_status"] in known["text"]
@@ -39,45 +58,16 @@ def _run_offline_checks():
     _expect("Capped fake response", capped, "fake")
     assert capped["text"].endswith("...")
 
-    request_received = Event()
-    release_request = Event()
-    captured = []
+    ordinary = load_examples()["ordinary_replies"]
+    with ollama_stub(ordinary["stub_text"]) as (url, state):
+        received = reply(QUESTIONS[0][1], ollama_url=f"{url}/api/chat")
+        _expect("Ollama-compatible stub", received, "ollama")
+        prompt = state.payloads[0]["messages"][0]["content"]
+        assert all(fact in prompt for fact in PROJECT_FACTS.values())
 
-    class OllamaStub(BaseHTTPRequestHandler):
-        def log_message(self, *_args):
-            pass
-
-        def do_POST(self):
-            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            captured.append(payload)
-            if self.path == "/slow":
-                request_received.set()
-                release_request.wait(5)
-                return
-            response = json.dumps({"message": {"content": "ده رد من خادم محلي تجريبي."}}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(response)))
-            self.end_headers()
-            self.wfile.write(response)
-
-    with ThreadingHTTPServer(("127.0.0.1", 0), OllamaStub) as server:
-        worker = Thread(target=server.serve_forever, daemon=True)
-        worker.start()
-        url = f"http://127.0.0.1:{server.server_port}"
-        try:
-            received = reply(QUESTIONS[0][1], ollama_url=f"{url}/api/chat")
-            _expect("Ollama-compatible stub", received, "ollama")
-            prompt = captured[0]["messages"][0]["content"]
-            assert all(fact in prompt for fact in PROJECT_FACTS.values())
-
-            timed_out = reply(QUESTIONS[1][1], ollama_url=f"{url}/slow", timeout_sec=0.25)
-            _expect("Delayed local service", timed_out, "fallback")
-            assert request_received.is_set(), "The timeout check never reached the local service"
-        finally:
-            release_request.set()
-            server.shutdown()
-            worker.join()
+        timed_out = reply(QUESTIONS[1][1], ollama_url=f"{url}/slow", timeout_sec=0.25)
+        _expect("Delayed local service", timed_out, "fallback")
+        assert state.slow_request_received.is_set(), "The timeout check never reached the local service"
 
 
 def run_smoke_demo(*, live=False):

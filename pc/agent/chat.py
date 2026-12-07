@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any, Callable
 from urllib import request
@@ -14,6 +15,18 @@ MAX_REPLY_CHARS = 280
 PROJECT_FACTS = {
     "hardware_status": "الفريق اشترى قطع الروبوت، ولسه بيركبها ويختبرها بالتدريج.",
     "current_simulation": "العرض الحالي محاكاة على اللابتوب، والردود النصية ما بتشغّلش الروبوت.",
+    "simulator_demonstrates": (
+        "المحاكي بيوضح إن اللابتوب بيفهم الأمر ويبعت لوّح أو ابتسم أو قف، "
+        "وإن العجل بيقف بعد حوالي ثانية لو النبض انقطع. ده على اللابتوب، مش على الروبوت الحقيقي."
+    ),
+    "fallback_caption_meaning": (
+        "كابشن الاحتياطي معناه إن الموديل المحلي ما ردش أو رده كان فاضي أو اتأخر، "
+        "فعرضنا رد جاهز من ملاحظات الفريق. ده نص بس ومفيش أمر اتبعت للمحاكي."
+    ),
+    "release_features": (
+        "النسخة دي بتعرض لوّح وابتسم وقف في المحاكي، وطلب توضيح لو الأمر مش واضح، "
+        "وإجابات نصية بس، وتجربة قطع الاتصال. الحركة الحقيقية لسه ما اتجربتش على الروبوت."
+    ),
     "unknown_or_unmeasured": "المعلومة دي لسه مش مؤكدة عندي، ومش هخمن.",
 }
 
@@ -34,12 +47,51 @@ def _cap_text(text: str) -> str:
     return cleaned[:MAX_REPLY_CHARS - 3].rstrip() + "..."
 
 
+_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+_ARABIC_FOLD = str.maketrans("إأآىؤئة", "ااايويه")
+
+
+def _fold(text: str) -> str:
+    """Casefold and unify Arabic spellings so matching ignores accents and hamza/ya/ta-marbuta."""
+    return _DIACRITICS_RE.sub("", text.casefold()).translate(_ARABIC_FOLD)
+
+
+# Match complete rehearsal questions. A shared word such as "version" or
+# "simulator" alone cannot answer a question about an unmeasured property.
+def _prompt_key(text: str) -> str:
+    return " ".join(re.findall(r"\w+", _fold(text)))
+
+
+_OFFLINE_PROMPTS = {
+    _prompt_key(prompt): fact
+    for fact, prompts in (
+        ("fallback_caption_meaning", (
+            "يعني إيه chat fallback", "يعني إيه fallback", "يعني إيه الرد الاحتياطي",
+            "الكابشن الاحتياطي معناه إيه", "what does a fallback caption mean",
+        )),
+        ("release_features", (
+            "إيه الميزات اللي النسخة دي بتعرضها", "إيه مميزات النسخة دي",
+            "النسخة دي بتعرض إيه", "which features can this release show",
+        )),
+        ("simulator_demonstrates", (
+            "المحاكي بيوضح إيه", "المحاكي بيعرض إيه", "إيه اللي بيوضحه المحاكي",
+            "simulator بيوضح", "what does the simulator demonstrate",
+        )),
+    )
+    for prompt in prompts
+}
+_HARDWARE_WORDS = tuple(_fold(word) for word in (
+    "هاردوير", "عتاد", "شراء", "hardware", "محاكاة", "simulation",
+    "اشتر", "اشتريت", "القطع",
+))
+
+
 def offline_fallback(question: str, context: dict[str, Any] | None = None) -> str:
-    question = question.casefold()
-    if any(word in question for word in (
-        "هاردوير", "عتاد", "شراء", "hardware", "محاكاة", "محاكاه", "simulation",
-        "اشتر", "اشتريت", "القطع",
-    )):
+    fact = _OFFLINE_PROMPTS.get(_prompt_key(question))
+    if fact:
+        return _cap_text(PROJECT_FACTS[fact])
+    question = _fold(question)
+    if any(word in question for word in _HARDWARE_WORDS):
         return _cap_text(f"{PROJECT_FACTS['hardware_status']} {PROJECT_FACTS['current_simulation']}")
     room = context.get("room") if context else None
     if room:

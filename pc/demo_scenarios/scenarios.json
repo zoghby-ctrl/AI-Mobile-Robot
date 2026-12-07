@@ -1,0 +1,160 @@
+[
+  {
+    "id": "wave",
+    "steps": [
+      {
+        "input": {"text": "لوّح بإيدك"},
+        "expected": {
+          "response": {"kind": "command", "action": "gesture", "text": "حاضر، هلوّح بإيدي.", "accepted": true, "reason": null},
+          "command_count": 1,
+          "commands": [
+            {"action": "gesture", "gesture": "wave"}
+          ],
+          "status": {"moving": false, "last_action": "gesture"}
+        }
+      }
+    ]
+  },
+  {
+    "id": "smile",
+    "steps": [
+      {
+        "input": {"text": "ابتسم"},
+        "expected": {
+          "response": {"kind": "command", "action": "set_emotion", "text": "تمام، هبتسم.", "accepted": true, "reason": null},
+          "command_count": 1,
+          "commands": [
+            {"action": "set_emotion", "emotion": "happy"}
+          ],
+          "status": {"moving": false, "emotion": "happy"}
+        }
+      }
+    ]
+  },
+  {
+    "id": "explicit-stop",
+    "steps": [
+      {
+        "input": {"trigger": "link-loss"},
+        "expected": {
+          "response": {"accepted": true, "reason": null},
+          "command_count": 1,
+          "commands": [
+            {"action": "move", "linear_mps": 0.12}
+          ],
+          "status": {"moving": true, "heartbeat_ok": true, "heartbeat_paused": true}
+        }
+      },
+      {
+        "input": {"text": "لا، قف"},
+        "expected": {
+          "response": {"kind": "command", "action": "stop", "text": "تمام، هقف دلوقتي.", "accepted": true, "reason": null},
+          "command_count": 1,
+          "commands": [
+            {"action": "stop"}
+          ],
+          "status": {"moving": false, "linear_mps": 0, "angular_rps": 0, "stop_reason": "explicit-stop"}
+        }
+      }
+    ]
+  },
+  {
+    "id": "negated-motion",
+    "steps": [
+      {
+        "input": {"text": "ما تتحركش شمال"},
+        "expected": {
+          "response": {"kind": "clarify", "text": "ممكن توضّحلي قصدك؟"},
+          "command_count": 0,
+          "commands": [],
+          "status": {"moving": false, "last_action": null}
+        }
+      }
+    ]
+  },
+  {
+    "id": "project-question",
+    "steps": [
+      {
+        "input": {"text": "المحاكي بيوضح إيه؟"},
+        "expected": {
+          "response": {"kind": "chat", "backend": "fake", "text": "المحاكي بيوضح إن اللابتوب بيفهم الأمر ويبعت لوّح أو ابتسم أو قف، وإن العجل بيقف بعد حوالي ثانية لو النبض انقطع. ده على اللابتوب، مش على الروبوت الحقيقي."},
+          "command_count": 0,
+          "commands": [],
+          "status": {"moving": false, "last_action": null}
+        }
+      }
+    ]
+  },
+  {
+    "id": "unknown-question",
+    "steps": [
+      {
+        "input": {"text": "سعر النسخة كام؟"},
+        "expected": {
+          "response": {"kind": "chat", "backend": "fake", "text": "المعلومة دي لسه مش مؤكدة عندي، ومش هخمن."},
+          "command_count": 0,
+          "commands": [],
+          "status": {"moving": false, "last_action": null}
+        }
+      }
+    ]
+  },
+  {
+    "id": "chat-timeout-recovery",
+    "steps": [
+      {
+        "input": {"text": "المحاكي بيوضح إيه؟", "simulate_timeout": true},
+        "expected": {
+          "response": {"kind": "chat", "backend": "fallback", "text": "المحاكي بيوضح إن اللابتوب بيفهم الأمر ويبعت لوّح أو ابتسم أو قف، وإن العجل بيقف بعد حوالي ثانية لو النبض انقطع. ده على اللابتوب، مش على الروبوت الحقيقي."},
+          "command_count": 0,
+          "commands": [],
+          "status": {"moving": false, "last_action": null}
+        }
+      },
+      {
+        "input": {"text": "المحاكي بيوضح إيه؟"},
+        "expected": {
+          "response": {"kind": "chat", "backend": "fake", "text": "المحاكي بيوضح إن اللابتوب بيفهم الأمر ويبعت لوّح أو ابتسم أو قف، وإن العجل بيقف بعد حوالي ثانية لو النبض انقطع. ده على اللابتوب، مش على الروبوت الحقيقي."},
+          "command_count": 0,
+          "commands": [],
+          "status": {"moving": false, "last_action": null}
+        }
+      }
+    ]
+  },
+  {
+    "id": "link-loss-recovery",
+    "steps": [
+      {
+        "input": {"trigger": "link-loss"},
+        "expected": {
+          "response": {"accepted": true, "reason": null},
+          "command_count": 1,
+          "commands": [
+            {"action": "move", "linear_mps": 0.12}
+          ],
+          "status": {"moving": true, "heartbeat_ok": true, "heartbeat_paused": true}
+        }
+      },
+      {
+        "input": {"trigger": "watchdog-elapsed"},
+        "expected": {
+          "response": {},
+          "command_count": 0,
+          "commands": [],
+          "status": {"heartbeat_ok": false, "moving": false, "linear_mps": 0, "angular_rps": 0, "stop_reason": "heartbeat-lost"}
+        }
+      },
+      {
+        "input": {"trigger": "reconnect"},
+        "expected": {
+          "response": {"accepted": true, "reason": null},
+          "command_count": 0,
+          "commands": [],
+          "status": {"heartbeat_ok": true, "heartbeat_paused": false, "moving": false, "linear_mps": 0, "angular_rps": 0, "last_action": "move"}
+        }
+      }
+    ]
+  }
+]

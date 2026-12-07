@@ -61,3 +61,47 @@ The preview ships with the demo. After the standalone simulator passes review, s
 | [Drive control PR #42](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/42), [expressions PR #35](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/35), and [camera PR #36](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/36) | The browser shows a visual preview. Use the module checks during hardware bring-up. |
 
 On the assembled robot, check motor direction, STOP and link-loss timing, servo travel, OLED operation, the real camera feed, and microphone and speaker quality.
+
+## Final offline rehearsal - Issue #57
+
+Test date: 7 December 2026
+Environment: Windows laptop, local browser and simulator.
+
+### Manual rehearsal results
+
+| Scenario | Observed result | Status |
+| --- | --- | --- |
+| Wave gesture | Gesture accepted and wheels remained stopped. | PASS |
+| Clarification | Arabic clarification displayed without sending a command. | PASS |
+| Project question | Egyptian Arabic offline answer displayed without movement. | PASS |
+| Chat timeout | Chat fallback caption displayed without sending a command. | PASS |
+| Manual STOP | Stop command accepted and wheel speed remained at zero. | PASS |
+| Link loss | Watchdog stopped simulated wheel movement. | PASS |
+| Recovery | Heartbeat restored and wheels remained stopped. | PASS |
+
+### Automated test results
+
+- Demo unit tests: 4/4 passed in 2.544 seconds.
+- Blackbox fixture checks: 6/6 passed.
+
+### Standalone simulator rehearsal
+
+Start the simulator in the first terminal:
+
+    python pc/simulator/simulator.py
+
+Start the browser demo in a second terminal:
+
+    python -m pc.demo --open --simulator-port 8765
+
+Observed results:
+
+- Team simulator loopback connection established.
+- Wave gesture accepted.
+- STOP command accepted.
+- Simulator disconnection displayed as unavailable.
+- Connection restored after restarting the simulator.
+- Wheel speed remained at 0.00 m/s after recovery.
+
+All recorded results are from laptop simulation,
+not physical hardware.

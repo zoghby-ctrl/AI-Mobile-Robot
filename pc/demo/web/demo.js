@@ -172,7 +172,7 @@ async function ask(text, source) {
   const inputLabel = {
     voice: "Speech transcript",
     "edited voice": "Edited transcript",
-    example: "Starter selected",
+    example: "Starter input",
     typed: "Typed message",
   }[source];
   setBusy(true);
@@ -325,12 +325,18 @@ function renderStatus(status) {
     "#heartbeat",
     !status ? "Demo disconnected" : lost ? "Heartbeat lost" : "Heartbeat live",
   );
+  
   setText(
-    "#source",
-    status?.simulator_source === "external"
+  "#source",
+  !status
+    ? "Simulator status unavailable"
+    : status.simulator_source === "external"
       ? "Team simulator · Loopback"
-      : "Built-in laptop simulator",
-  );
+      : status.simulator_source === "built-in"
+        ? "Built-in laptop simulator"
+        : "Unknown simulator source",
+);
+
   let modelLabel = "Disconnected";
   if (status?.chat_mode === "offline") modelLabel = "Offline examples";
   if (status?.chat_mode === "ollama") {

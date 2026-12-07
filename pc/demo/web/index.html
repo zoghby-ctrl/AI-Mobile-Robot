@@ -215,7 +215,60 @@
           <li id="route-result"><span>Result</span><strong>Waiting</strong></li>
         </ol>
       </section>
+            <section class="panel rehearsal" aria-labelledby="rehearsal-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="rehearsal-title">Guided Rehearsal</h2>
+            <p>Follow these steps to verify the offline robot demo.</p>
+          </div>
+        </div>
 
+        <ol class="rehearsal-steps">
+          <li>
+            <strong>Wave gesture</strong>
+            <p>Input: حرك إيدك</p>
+            <p>Expected: The robot waves while the wheels remain stopped.</p>
+          </li>
+
+          <li>
+            <strong>Clarification</strong>
+            <p>Input: ما تتحركش شمال</p>
+            <p>Expected: A clarification reply with no robot command.</p>
+          </li>
+
+          <li>
+            <strong>Project question</strong>
+            <p>Input: لو الواي فاي فصل، إيه اللي يحصل؟</p>
+            <p>Expected: An Egyptian Arabic answer with no movement command.</p>
+          </li>
+
+          <li>
+            <strong>Chat fallback</strong>
+            <p>Enable Simulate chat timeout and send a project question.</p>
+            <p>Expected: An offline fallback caption with no robot command.</p>
+          </li>
+
+          <li>
+            <strong>Manual STOP</strong>
+            <p>Press the Stop button.</p>
+            <p>Expected: Wheel speed is zero.</p>
+          </li>
+
+          <li>
+            <strong>Link loss</strong>
+            <p>In built-in preview mode, press Rehearse link loss.</p>
+            <p>Expected: The watchdog stops simulated wheel movement.</p>
+          </li>
+
+          <li>
+            <strong>Recovery</strong>
+            <p>After the watchdog stops the wheels, press Reconnect.</p>
+            <p>Expected: Connection is restored without restarting movement.</p>
+          </li>
+        </ol>
+      </section>
+
+      
       <footer class="footer">
         <p>
           Movement is simulated. Model replies stay separate from robot

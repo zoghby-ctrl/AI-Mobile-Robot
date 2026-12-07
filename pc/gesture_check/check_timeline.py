@@ -12,19 +12,15 @@ from pathlib import Path
 REQUIRED_GESTURES = ("WAVE", "GREETING")
 KNOWN_POSES = {"NEUTRAL", "LOW", "MID", "HIGH", "UP"}
 
-SECTION_RE = re.compile(r"^---\s*([A-Za-z0-9_-]+)\s*---$")
-SERVO_RE = re.compile(
-    r"^\s*([0-9]+(?:\.[0-9]+)?)\s*s\s+servo\s*(?:→|->)\s*([A-Za-z0-9_]+)\s*$",
-    re.IGNORECASE,
-)
-TIMED_LINE_RE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*s\s+(.+?)\s*$")
+# The exporter writes labeled events first and a second, unlabeled servo log last.
+EVENT_RE = re.compile(r"([0-9]+(?:\.[0-9]+)?)s\s+(WAVE|GREETING)\s+(?:→|->)\s+(\w+)")
+AUX_ROW_RE = re.compile(r"[0-9]+(?:\.[0-9]+)?s\s+(?:NONE|servo)\s+(?:→|->)\s+\w+")
 
 
 @dataclass
 class GestureEvent:
     timestamp: float
-    pose: str | None
-    kind: str
+    pose: str
     line_number: int
 
 
@@ -32,90 +28,20 @@ class TimelineValidationError(Exception):
     """Raised when a gesture timeline fails validation."""
 
 
-def _extract_known_pose(text: str) -> str | None:
-    tokens = re.findall(r"[A-Za-z0-9_]+", text.upper())
-    for tok in tokens:
-        if tok in KNOWN_POSES:
-            return tok
-    return None
-
-
-def _detect_gesture_name(text: str) -> str | None:
-    upper = text.upper()
-    for name in REQUIRED_GESTURES:
-        if re.search(rf"\b{name}\b", upper):
-            return name
-    return None
-
-
 def parse_timeline_text(text: str) -> dict[str, list[GestureEvent]]:
-    """Parse gesture_timeline.txt content and group WAVE and GREETING events."""
-    events_by_gesture: dict[str, list[GestureEvent]] = {
-        name: [] for name in REQUIRED_GESTURES
-    }
-    current_gesture: str | None = None
-    seen_rows: set[tuple[str | None, float, str | None, str]] = set()
-
-    for line_number, raw_line in enumerate(text.splitlines(), start=1):
-        line = raw_line.strip()
-        if not line or line.startswith("#"):
+    events = {gesture: [] for gesture in REQUIRED_GESTURES}
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#") or line in ("--- WAVE ---", "--- GREETING ---"):
             continue
-
-        sec_match = SECTION_RE.match(line)
-        if sec_match:
-            sec_name = sec_match.group(1).upper()
-            current_gesture = sec_name if sec_name in REQUIRED_GESTURES else None
+        if AUX_ROW_RE.fullmatch(line):
             continue
-
-        lower_line = line.lower()
-        if "startup" in lower_line:
-            continue
-
-        servo_match = SERVO_RE.match(line)
-        if servo_match:
-            ts = float(servo_match.group(1))
-            pose = servo_match.group(2).upper()
-            if current_gesture in REQUIRED_GESTURES:
-                dedup_key = (current_gesture, ts, pose, "servo")
-                if dedup_key not in seen_rows:
-                    seen_rows.add(dedup_key)
-                    events_by_gesture[current_gesture].append(
-                        GestureEvent(
-                            timestamp=ts,
-                            pose=pose,
-                            kind="servo",
-                            line_number=line_number,
-                        )
-                    )
-            continue
-
-        timed_match = TIMED_LINE_RE.match(line)
-        if timed_match:
-            ts = float(timed_match.group(1))
-            detail = timed_match.group(2).strip()
-            gesture_from_line = _detect_gesture_name(detail)
-            target_gesture = gesture_from_line or current_gesture
-
-            if gesture_from_line in REQUIRED_GESTURES:
-                current_gesture = gesture_from_line
-
-            if target_gesture in REQUIRED_GESTURES:
-                pose = _extract_known_pose(detail)
-                # Only treat as a pose event if a pose token is present or it's a gesture step
-                if pose is not None or gesture_from_line is not None:
-                    dedup_key = (target_gesture, ts, pose, detail.upper())
-                    if dedup_key not in seen_rows:
-                        seen_rows.add(dedup_key)
-                        events_by_gesture[target_gesture].append(
-                            GestureEvent(
-                                timestamp=ts,
-                                pose=pose,
-                                kind="note",
-                                line_number=line_number,
-                            )
-                        )
-
-    return events_by_gesture
+        match = EVENT_RE.fullmatch(line)
+        if not match:
+            raise TimelineValidationError(f"Line {number}: malformed timeline row: {line}")
+        timestamp, gesture, pose = match.groups()
+        events[gesture].append(GestureEvent(float(timestamp), pose, number))
+    return events
 
 
 def validate_events_by_gesture(
@@ -132,7 +58,6 @@ def validate_events_by_gesture(
             )
 
         prev_ts: float | None = None
-        last_pose: str | None = None
 
         for ev in events:
             if prev_ts is not None and ev.timestamp < prev_ts:
@@ -142,21 +67,19 @@ def validate_events_by_gesture(
                 )
             prev_ts = ev.timestamp
 
-            if ev.pose is not None:
-                if ev.pose not in KNOWN_POSES:
-                    raise TimelineValidationError(
-                        f"Gesture '{gesture}' line {ev.line_number}: unknown pose '{ev.pose}'."
-                    )
-                last_pose = ev.pose
+            if ev.pose not in KNOWN_POSES:
+                raise TimelineValidationError(
+                    f"Gesture '{gesture}' line {ev.line_number}: unknown pose '{ev.pose}'."
+                )
 
-        if last_pose != "NEUTRAL":
-            found_pose = last_pose if last_pose is not None else "NONE"
+        found_pose = events[-1].pose
+        if found_pose != "NEUTRAL":
             raise TimelineValidationError(
                 f"Gesture '{gesture}' line {events[-1].line_number}: must end with pose "
                 f"'NEUTRAL', found '{found_pose}'."
             )
 
-        duration = max(0.0, events[-1].timestamp - events[0].timestamp)
+        duration = events[-1].timestamp - events[0].timestamp
         summary[gesture] = (len(events), duration)
 
     return summary
@@ -187,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         summary = validate_timeline_file(args.timeline_file)
-    except TimelineValidationError as exc:
+    except (TimelineValidationError, OSError, UnicodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

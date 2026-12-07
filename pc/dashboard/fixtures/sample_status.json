@@ -8,6 +8,7 @@
     {"label": "wave gesture", "status": {"simulated": true, "heartbeat_ok": true, "moving": false, "linear_mps": 0.0, "angular_rps": 0.0, "last_action": "gesture", "last_seq": 3, "emotion": "idle"}},
     {"label": "heartbeat lost: speeds forced to zero", "status": {"simulated": true, "heartbeat_ok": false, "moving": false, "linear_mps": 0.0, "angular_rps": 0.0, "last_action": "move", "last_seq": 3, "emotion": "idle"}},
     {"label": "simulated connection loss", "disconnect": true},
+    {"label": "recovered connection", "status": {"simulated": true, "heartbeat_ok": true, "moving": false, "linear_mps": 0.0, "angular_rps": 0.0, "last_action": "gesture", "last_seq": 3, "emotion": "idle"}},
     {"label": "simulated invalid response", "raw_invalid": {"simulated": true, "heartbeat_ok": "yes"}}
   ]
 }

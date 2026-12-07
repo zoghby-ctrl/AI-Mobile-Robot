@@ -40,6 +40,28 @@ python -m stt transcribe fixtures/generated/turn_right.wav
 
 This runs fully offline with the fake backend (the default).
 
+## Rehearse transcript review and typed recovery
+
+From the repository root, generate the local fixtures and run the named cases. Install the dependencies in `pc/voice/stt/requirements.txt` once.
+
+```shell
+python pc/voice/stt/scripts/make_fixtures.py
+python -m pytest pc/voice/stt/tests/test_transcribe.py -k rehearsal -v
+python -m pc.demo --wav-input pc/voice/stt/fixtures/generated/simulator_question.wav
+```
+
+The fake backend (the default) maps each tone's filename to a transcript. The terminal demo displays it for review. Press Enter to submit it, or type a replacement to submit that text instead.
+
+| Fixture | Source | Expected review or recovery |
+| --- | --- | --- |
+| `stop.wav` | Generated 16 kHz mono PCM tone | Review `اقف`. The replacement test submits a question in its place. |
+| `simulator_question.wav` | Generated 16 kHz mono PCM tone | Review `المحاكي بيوضح إيه؟`. Enter accepts the question. |
+| `quiet.wav` | Seeded noise below the silence threshold | Empty transcript. The adapter prompts for typing because nothing was heard. |
+| `not_audio.wav` | Plain text with a WAV filename | The adapter reports corrupt audio and prompts for typing. |
+| `stop.wav` with an injected backend error | Valid tone with a failing fake backend | The prompt includes the injected error and accepts typed input. |
+
+The recovery tests supply `ابتسم` through the input callback. Each result contains the reviewed or typed text and a nonnegative latency in milliseconds.
+
 ## Audio format
 
 The exchange format is **mono, 16-bit PCM, 16 kHz WAV**. Other uncompressed
@@ -126,6 +148,7 @@ parser doesn't care which path was used.
 | stop.wav | اقف | stop |
 | go_kitchen.wav | روح المطبخ | go to the kitchen |
 | come_here.wav | تعالى هنا | come here |
+| simulator_question.wav | المحاكي بيوضح إيه؟ | what does the simulator demonstrate? |
 | slow_down.wav | هدي السرعة شوية | slow down a bit |
 
 ## Not in Git

@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -169,3 +170,57 @@ def test_typed_fallback_not_used_when_voice_works(fx, fake):
 
     r = transcribe_or_type(fx / "go_back.wav", backend=fake, typed_fallback=True, input_fn=boom)
     assert r["text"] == "ارجع لورا"
+
+
+@pytest.mark.parametrize(("name", "expected"), [
+    ("stop.wav", "اقف"),
+    ("simulator_question.wav", "المحاكي بيوضح إيه؟"),
+], ids=["mapped-command", "mapped-question"])
+def test_rehearsal_transcript_format(fx, fake, name, expected):
+    samples, info = load_wav(fx / name)
+    assert (info["source_rate"], info["source_channels"], info["source_bits"]) == (16000, 1, 16)
+    assert samples.ndim == 1 and samples.dtype == np.int16
+    result = transcribe_or_type(fx / name, backend=fake, typed_fallback=True, input_fn=pytest.fail)
+    assert set(result) == {"text", "latency_ms"}
+    assert result["text"] == expected
+    assert isinstance(result["latency_ms"], int) and result["latency_ms"] >= 0
+
+
+@pytest.mark.parametrize(("name", "failure", "reason", "backend_calls"), [
+    ("quiet.wav", None, "nothing was heard", 0),
+    ("not_audio.wav", None, "Unsupported or corrupt audio", 0),
+    ("stop.wav", RuntimeError("injected backend error"), "injected backend error", 1),
+], ids=["silence", "corrupt-audio", "backend-error"])
+def test_rehearsal_typed_recovery(fx, name, failure, reason, backend_calls):
+    backend = FakeBackend(responses=FAKE_RESPONSES, fail_with=failure)
+    type_reply = Mock(return_value="  ابتسم  ")
+    result = transcribe_or_type(fx / name, backend=backend, typed_fallback=True, input_fn=type_reply)
+    type_reply.assert_called_once()
+    assert reason in type_reply.call_args.args[0]
+    assert len(backend.calls) == backend_calls
+    assert set(result) == {"text", "latency_ms"}
+    assert result["text"] == "ابتسم"
+    assert isinstance(result["latency_ms"], int) and result["latency_ms"] >= 0
+
+
+@pytest.mark.parametrize(("name", "transcript", "replacement"), [
+    ("stop.wav", "اقف", "المحاكي بيوضح إيه؟"),
+    ("simulator_question.wav", "المحاكي بيوضح إيه؟", ""),
+], ids=["replace-command", "accept-question"])
+def test_rehearsal_reviews_before_submission(fx, monkeypatch, capsys, name, transcript, replacement):
+    monkeypatch.syspath_prepend(str(ROOT.parents[2]))
+    from pc.demo.__main__ import rehearse_wav
+
+    monkeypatch.setenv("STT_BACKEND", "fake")
+    demo = Mock()
+    demo.ask.return_value = {"text": "تمام"}
+
+    def review(prompt):
+        demo.ask.assert_not_called()
+        assert f"Transcript: {transcript}" in capsys.readouterr().out
+        assert "type a replacement" in prompt
+        return replacement
+
+    monkeypatch.setattr("builtins.input", review)
+    rehearse_wav(demo, fx / name, None)
+    demo.ask.assert_called_once_with(replacement or transcript)

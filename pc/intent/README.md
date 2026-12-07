@@ -48,6 +48,7 @@ Typed text and voice transcripts use the same `classify` function. The source of
 | `ما تبتسمش` | `clarify` | `None` | `{}` |
 | `“ابتسم”` | `clarify` | `None` | `{}` |
 | `الروبوت كان مبسوط امبارح` | `chat` | `None` | `{}` |
+| `لوّح بإيدك وابتسم` | `clarify` | `None` | `{}` |
 | `لوّح وابتسم` | `clarify` | `None` | `{}` |
 | `قف، لوّح` | `clarify` | `None` | `{}` |
 | `لوّح وبعدين قف` | `clarify` | `None` | `{}` |

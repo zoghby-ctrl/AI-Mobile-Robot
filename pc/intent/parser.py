@@ -21,6 +21,7 @@ _WAVE_PHRASES = {
     "لوح", "لوح بايدك", "لوح بيدك", "حرك ايدك", "ارفع ايدك", "سلم بايدك",
 }
 _HAPPY_PHRASES = {"ابتسم", "اضحك"}
+_COMMAND_PHRASES = _STOP_PHRASES | _WAVE_PHRASES | _HAPPY_PHRASES
 _QUESTION_WORDS = {
     "ينفع", "ممكن", "هل", "ازاي", "ليه", "ايه", "امتي", "فين", "مين",
 }
@@ -79,12 +80,16 @@ def classify(text: str | None) -> dict[str, Any]:
         stop_phrase = _command_phrase(normalize_egyptian_arabic(correction))
     else:
         stop_phrase = phrase
-    known = _STOP_PHRASES | _WAVE_PHRASES | _HAPPY_PHRASES
-    quoted_command = bool(_QUOTE_RE.search(raw)) and (stop_phrase in known or phrase in known)
-    sequence = _SEQUENCE_WORD in phrase and any(
-        part in known for part in phrase.split(_SEQUENCE_WORD)
+    quoted_command = bool(_QUOTE_RE.search(raw)) and (
+        stop_phrase in _COMMAND_PHRASES or phrase in _COMMAND_PHRASES
     )
-    if quoted_command or sequence or phrase in _VAGUE_PHRASES:
+    sequence = _SEQUENCE_WORD in phrase and any(
+        part in _COMMAND_PHRASES for part in phrase.split(_SEQUENCE_WORD)
+    )
+    # The conjunction و attaches to the second command in ordinary writing.
+    first, conjunction, second = phrase.partition(" و")
+    joined_commands = conjunction and first in _COMMAND_PHRASES and second.strip() in _COMMAND_PHRASES
+    if quoted_command or sequence or joined_commands or phrase in _VAGUE_PHRASES:
         return _clarify()
 
     if stop_phrase in _STOP_PHRASES:

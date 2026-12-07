@@ -54,6 +54,7 @@ TABLE = {
     "happy-statement": ("الروبوت كان مبسوط امبارح", CHAT),
     # Mixed and vague requests
     "mixed-wave-smile": ("لوّح وابتسم", CLARIFY),
+    "mixed-wave-hand-smile": ("لوّح بإيدك وابتسم", CLARIFY),
     "mixed-stop-wave": ("قف، لوّح", CLARIFY),
     "mixed-wave-then-stop": ("لوّح وبعدين قف", CLARIFY),
     "vague-that-move": ("اعمل الحركة دي", CLARIFY),

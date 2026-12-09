@@ -52,8 +52,14 @@ class DemoSession:
                         pass
 
     def status(self):
+        try:
+            robot_status = self._robot.status()
+        except LocalServiceError:
+            # A simulator outage does not take the conversation service offline.
+            robot_status = None
         return {
-            **self._robot.status(),
+            **(robot_status or {}),
+            "simulator_available": robot_status is not None,
             "heartbeat_paused": self._paused,
             "simulator_source": self._robot.source,
             "chat_mode": "ollama" if self._chat.model else "offline",

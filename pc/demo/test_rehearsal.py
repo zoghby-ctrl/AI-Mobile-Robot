@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from threading import Event, Thread
 import unittest
+from unittest.mock import patch
 
 from pc.demo.__main__ import DemoHandler
 from pc.demo.interaction import Chat
@@ -128,6 +129,27 @@ class RehearsalTest(unittest.TestCase):
                 self.assertTrue(call("stop", {})["accepted"])
                 self.assertEqual(simulator.actions, ["gesture", "stop"])
                 self.assert_stopped(call("status"))
+
+    def test_simulator_status_recovers_while_offline_chat_stays_available(self):
+        simulator = RecordingSimulator()
+        with serve(make_handler(simulator, False)) as port:
+            with rehearsal(LoopbackRobot(port), Chat()) as call:
+                self.assertTrue(call("status")["simulator_available"])
+
+                with patch.object(simulator, "get_status", return_value=(503, {})):
+                    unavailable = call("status")
+                    self.assertFalse(unavailable["simulator_available"])
+                    self.assertEqual(unavailable["simulator_source"], "external")
+                    self.assertNotIn("linear_mps", unavailable)
+                    self.assertNotIn("heartbeat_ok", unavailable)
+                    self.assertEqual(unavailable["chat_mode"], "offline")
+                    caption = call("ask", {"text": "المحاكي بيوضح إيه؟"})
+                    self.assertEqual((caption["kind"], caption["backend"]), ("chat", "fake"))
+                    self.assertEqual(simulator.actions, [])
+
+                recovered = call("status")
+                self.assertTrue(recovered["simulator_available"])
+                self.assert_stopped(recovered)
 
     def test_stop_and_heartbeat_during_model_wait(self):
         model_started, release_model = Event(), Event()

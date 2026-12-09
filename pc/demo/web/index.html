@@ -111,11 +111,17 @@
             <span id="chat-mode" class="status-chip mode-tag">Connecting</span>
           </div>
           <div class="quick" aria-label="Conversation starters">
-            <button type="button" data-phrase="حرك إيدك" lang="ar-eg" dir="rtl">
-              حرك إيدك
+            <button type="button" data-phrase="لوّح بإيدك" lang="ar-eg" dir="rtl">
+              لوّح بإيدك
             </button>
             <button type="button" data-phrase="ابتسم" lang="ar-eg" dir="rtl">
               ابتسم
+            </button>
+            <button type="button" data-phrase="ما تتحركش شمال" lang="ar-eg" dir="rtl">
+              ما تتحركش شمال
+            </button>
+            <button type="button" data-phrase="المحاكي بيوضح إيه؟" lang="ar-eg" dir="rtl">
+              المحاكي بيوضح إيه؟
             </button>
             <button
               type="button"
@@ -215,60 +221,53 @@
           <li id="route-result"><span>Result</span><strong>Waiting</strong></li>
         </ol>
       </section>
-            <section class="panel rehearsal" aria-labelledby="rehearsal-title">
+      <section class="panel rehearsal" aria-labelledby="rehearsal-title">
         <div class="panel-head">
           <div>
-            <h2 id="rehearsal-title">Guided Rehearsal</h2>
-            <p>Follow these steps to verify the offline robot demo.</p>
+            <h2 id="rehearsal-title">Guided rehearsal</h2>
+            <p>Use the built-in laptop preview for the full walkthrough.</p>
           </div>
         </div>
 
         <ol class="rehearsal-steps">
           <li>
-            <strong>Wave gesture</strong>
-            <p>Input: حرك إيدك</p>
-            <p>Expected: The robot waves while the wheels remain stopped.</p>
+            <strong>Wave and smile</strong>
+            <p>Send <bdi lang="ar-eg" dir="rtl">لوّح بإيدك</bdi>, then <bdi lang="ar-eg" dir="rtl">ابتسم</bdi>.</p>
+            <p>The robot waves, then smiles. The wheels stay stopped.</p>
           </li>
 
           <li>
             <strong>Clarification</strong>
-            <p>Input: ما تتحركش شمال</p>
-            <p>Expected: A clarification reply with no robot command.</p>
+            <p>Send <bdi lang="ar-eg" dir="rtl">ما تتحركش شمال</bdi>.</p>
+            <p>An Arabic clarification appears and the last command stays the same.</p>
           </li>
 
           <li>
-            <strong>Project question</strong>
-            <p>Input: لو الواي فاي فصل، إيه اللي يحصل؟</p>
-            <p>Expected: An Egyptian Arabic answer with no movement command.</p>
+            <strong>Project questions</strong>
+            <p>Send <bdi lang="ar-eg" dir="rtl">المحاكي بيوضح إيه؟</bdi>, then <bdi lang="ar-eg" dir="rtl">سعر النسخة كام؟</bdi>.</p>
+            <p>The offline caption explains the simulator and says the price is unconfirmed. Neither question sends a command.</p>
           </li>
 
           <li>
-            <strong>Chat fallback</strong>
-            <p>Enable Simulate chat timeout and send a project question.</p>
-            <p>Expected: An offline fallback caption with no robot command.</p>
+            <strong>Chat fallback and recovery</strong>
+            <p>Turn on <b>Simulate chat timeout</b> and ask <bdi lang="ar-eg" dir="rtl">المحاكي بيوضح إيه؟</bdi>. Turn it off and ask again.</p>
+            <p>The same caption appears as <b>Chat fallback</b> and then <b>Offline example</b>. The last command stays the same.</p>
           </li>
 
           <li>
-            <strong>Manual STOP</strong>
-            <p>Press the Stop button.</p>
-            <p>Expected: Wheel speed is zero.</p>
+            <strong>Stop the simulator</strong>
+            <p>Click <b>Rehearse link loss</b>, then immediately click <b>Stop</b>. When the heartbeat is lost, click <b>Reconnect</b>. Next, type <bdi lang="ar-eg" dir="rtl">لا، قف</bdi> without sending it. Click <b>Rehearse link loss</b> and immediately send the message.</p>
+            <p>Both controls apply STOP and the wheel speed returns to 0.00 m/s.</p>
           </li>
 
           <li>
-            <strong>Link loss</strong>
-            <p>In built-in preview mode, press Rehearse link loss.</p>
-            <p>Expected: The watchdog stops simulated wheel movement.</p>
-          </li>
-
-          <li>
-            <strong>Recovery</strong>
-            <p>After the watchdog stops the wheels, press Reconnect.</p>
-            <p>Expected: Connection is restored without restarting movement.</p>
+            <strong>Link loss and recovery</strong>
+            <p>After reconnecting, click <b>Rehearse link loss</b> again and wait for <b>Heartbeat lost</b>. Then click <b>Reconnect</b>.</p>
+            <p>The watchdog stops the wheels. The heartbeat returns and the wheels stay at 0.00 m/s.</p>
           </li>
         </ol>
       </section>
 
-      
       <footer class="footer">
         <p>
           Movement is simulated. Model replies stay separate from robot

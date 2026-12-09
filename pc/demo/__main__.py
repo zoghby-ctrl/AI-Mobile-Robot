@@ -107,10 +107,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif self.path == "/favicon.ico":
             self._send(204, b"", "image/x-icon")
         elif self.path == "/api/status":
-            try:
-                self._json(200, self.demo.status())
-            except LocalServiceError as error:
-                self._json(503, {"error": str(error)})
+            self._json(200, self.demo.status())
         else:
             self._json(404, {"error": "Page not found."})
 

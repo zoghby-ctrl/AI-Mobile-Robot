@@ -172,7 +172,7 @@ async function ask(text, source) {
   const inputLabel = {
     voice: "Speech transcript",
     "edited voice": "Edited transcript",
-    example: "Starter input",
+    example: "Sample input",
     typed: "Typed message",
   }[source];
   setBusy(true);
@@ -314,28 +314,31 @@ function renderControls() {
 
 function renderStatus(status) {
   currentStatus = status;
-  const lost = Boolean(status && !status.heartbeat_ok);
+  const simulatorAvailable = status?.simulator_available;
+  const lost = Boolean(simulatorAvailable && !status.heartbeat_ok);
   stage.classList.toggle("is-moving", Boolean(status?.moving));
   stage.classList.toggle("is-lost", lost);
   stage.classList.toggle("is-happy", status?.emotion === "happy");
 
   heartbeat.classList.toggle("good", Boolean(status?.heartbeat_ok));
-  heartbeat.classList.toggle("warn", !status || lost);
+  heartbeat.classList.toggle("warn", !simulatorAvailable || lost);
+  let heartbeatLabel = "Demo disconnected";
+  if (status) {
+    heartbeatLabel = "Simulator unavailable";
+    if (simulatorAvailable) {
+      heartbeatLabel = lost ? "Heartbeat lost" : "Heartbeat live";
+    }
+  }
+  setText("#heartbeat", heartbeatLabel);
+
+  const sourceLabels = {
+    external: "Team simulator · Loopback",
+    "built-in": "Built-in laptop simulator",
+  };
   setText(
-    "#heartbeat",
-    !status ? "Demo disconnected" : lost ? "Heartbeat lost" : "Heartbeat live",
+    "#source",
+    sourceLabels[status?.simulator_source] ?? "Simulator status unavailable",
   );
-  
-  setText(
-  "#source",
-  !status
-    ? "Simulator status unavailable"
-    : status.simulator_source === "external"
-      ? "Team simulator · Loopback"
-      : status.simulator_source === "built-in"
-        ? "Built-in laptop simulator"
-        : "Unknown simulator source",
-);
 
   let modelLabel = "Disconnected";
   if (status?.chat_mode === "offline") modelLabel = "Offline examples";
@@ -352,7 +355,10 @@ function renderStatus(status) {
   document
     .querySelector("#chat-mode")
     .classList.toggle("good", status?.model_state === "ready");
-  setText("#drive-value", !status ? "—" : status.moving ? "Moving" : "Stopped");
+  setText(
+    "#drive-value",
+    !simulatorAvailable ? "—" : status.moving ? "Moving" : "Stopped",
+  );
   setText(
     "#speed-value",
     typeof status?.linear_mps === "number"
@@ -372,6 +378,7 @@ function renderStatus(status) {
 
   let note = "Wheels are idle";
   if (!status) note = "Start the local demo to reconnect";
+  else if (!simulatorAvailable) note = "Waiting for the standalone simulator";
   else if (status.moving) note = "Simulated wheels moving";
   else if (status.last_action === "stop") note = "Stop command applied";
   else if (lost && status.heartbeat_paused)

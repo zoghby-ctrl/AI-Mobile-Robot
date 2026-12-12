@@ -1,34 +1,55 @@
-# Interactive Mobile Robot
+# ECU Robot Lab
 
-A university team project to design and build an expressive, mobile robot for demonstrations and future exhibitions. The goal is a working prototype that can move, show expressions, hear and speak, and make simple head and arm gestures.
+An interactive mobile robot built at Egyptian Chinese University. Type in Egyptian Arabic, watch the robot respond in 3D, and trace each command from the laptop to the simulator.
 
-## Planned design
+[Run the demo](#run-the-demo) · [Engineer handoff](START-HERE.md) · [Release checks](docs/software-release/qa-verification-record.md) · [Six face expressions](docs/software-release/expressions.svg)
 
-- A four-wheel chassis with four included drive motors.
-- A 3D-printed body and arms, with a 2.42-inch OLED face.
-- Servos for gestures and head movement, plus a camera, microphone and speaker.
-- An ESP32-based controller for the robot's electronics, communicating over Wi-Fi with an existing laptop for more demanding AI processing.
+![Robot Lab showing the blue and white four-wheel robot, live simulator status and Egyptian Arabic conversation controls](docs/software-release/robot-lab.png)
 
-These are project goals, not completed features. The exact parts, motion, software capabilities and mechanical design need to be confirmed through prototyping. The current 3D model is a concept; mounts, clearances and printability still need validation before ordering the final print.
+## Run the demo
 
-## Budget and team
+Use Python 3.11+ and a current browser. On Windows, extract the complete project and double-click [Start-demo.cmd](Start-demo.cmd). On any platform, run this from the repository root.
 
-The working estimate is **EGP 10,593** for one robot, including a provisional EGP 2,000 battery and charger allowance, estimated 3D printing and 10% contingency. Shipping is extra. At 12 members this is about **EGP 883 per person**; at 20 members about **EGP 530 per person**. These are estimates, not final quotes or a collection request. Prices, printed weight, battery specifications and compatibility still need confirmation.
+```sh
+python -m pc.demo --open
+```
 
-The older budget and architecture documents in this repository describe an earlier, more expensive concept and need to be revised before use for purchasing or task planning.
+Open [localhost on port 8008](http://127.0.0.1:8008/) and keep the terminal running. Add `--port 8010` if needed. Press Ctrl+C to stop the server. The typed demo runs offline with Python’s standard library. The mesh, fonts, captions and fallback image ship with the project.
 
-## How we will work
+| Try this | What to look for |
+| --- | --- |
+| **لوّح بإيدك** | An arm waves while the wheel speed stays at zero. |
+| **ابتسم** | The face changes to Happy. |
+| **المحاكي بيوضح إيه؟** | An Arabic caption explains the demo. Open **Request path** to see how it was answered. |
+| **Guided rehearsal** → **Rehearse link loss** | The preview moves briefly and stops when its heartbeat expires. Choose **Reconnect**. The wheels stay stopped. |
 
-1. Agree on a first demonstration and divide the work into clear tasks.
-2. Confirm the parts, electrical requirements, mechanical fit and supplier quotes.
-3. Prototype and test the power, drive, controls, voice and display in stages.
-4. Finalize the printable design after checking the physical components.
-5. Integrate the robot and practice the demonstration.
+Drag to rotate the [Blender assembly](mechanical/cad/Robot-assembly.blend), zoom in to inspect the hardware, or expand the stage to present. Open the [two-minute presenter script](docs/software-demo/README.md) for a live walkthrough.
 
-Team members should create a GitHub account and send their username to the team lead for a repository invitation. New issues will be added after the team agrees on the tasks.
+## From the laptop to the bench
 
-## Repository
+**All wheel movement is simulated.** The stationary bench build uses an ESP32-WROOM DevKit for the OLED, microphone, range sensor and servos. A separate ESP32-CAM serves video. Leave the wheel motors disconnected. Physical fit, power and actuator travel require bench verification.
 
-The existing folders contain early work for firmware, laptop software, communication, mechanical design and documentation. Review their contents with the team before relying on them: some reflect the previous plan.
+| Task | Start here |
+| --- | --- |
+| Connect the OLED over USB, use dictation or try local Ollama | [Browser demo](pc/demo/README.md) |
+| Run local Whisper and Piper with the robot microphone | [Windows voice setup](pc/robot_voice/README.md) |
+| Build the two board sketches and test components | [Firmware guide](firmware/README.md) |
+| Review the assembly, speaker revision and 55-piece print order | [Mechanical handoff](mechanical/README.md) |
+| Inspect the face frames and blink at three timestamps | [C++17 host preview](firmware/main-controller/expressions/README.md) |
+| Trace the simulator, dashboard and command contract | [Architecture](docs/architecture.md) · [Laptop modules](pc/README.md) · [Protocol v1](protocols/README.md) |
 
-Never commit passwords, API keys or private recordings to the repository.
+## Verify a checkout
+
+```sh
+python tools/preflight/check.py
+python -m pc.demo_scenarios.validate
+python pc/qa/blackbox_check.py --use-fixture
+```
+
+The [release guide](docs/software-release/README.md) covers expected results and recovery. The [full regression](pc/qa/final_round/README.md) also checks the real loopback services, host builds, firmware previews, print files and failure paths.
+
+## Project notes
+
+The earlier working estimate was EGP 10,593, including a provisional EGP 2,000 battery and charger allowance and 10% contingency, before shipping. The [October budget](docs/budget-egypt.md) describes an older design. Confirm the board list, component fit and supplier quotes before ordering.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Keep credentials, speech models and private recordings outside the repository.

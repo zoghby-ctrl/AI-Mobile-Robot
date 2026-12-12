@@ -1,55 +1,42 @@
-# Software release guide (issue #59)
+# Offline release guide
 
-Reproduce the final laptop demo from a clean checkout and find the matching QA evidence without relying on chat history.
+[Verified revision and runtime](release-manifest.md) · [QA evidence](qa-verification-record.md) · [Presenter notes](../software-demo/README.md) · [Engineer checklist](../../START-HERE.md)
 
-| File | Purpose |
-| --- | --- |
-| [release-manifest.md](release-manifest.md) | Verified commit, runtime, commands, fixtures, linked PRs |
-| [qa-verification-record.md](qa-verification-record.md) | Author pre-check and the teammate's clean-checkout run |
-| [../software-demo/README.md](../software-demo/README.md) | Two-minute presenter script and audience answers |
-| [../../pc/demo/README.md](../../pc/demo/README.md) | Full demo options and the 9 December rehearsal results |
+Use a complete checkout or extracted archive and Python 3.11+. Run the [three required checks](release-manifest.md#required-checks) before presenting. Then start the built-in simulator from the project root.
 
-## Quick start
+```sh
+python -m pc.demo --open
+```
 
-1. Check out the commit in the [manifest](release-manifest.md#verified-commit).
-2. Confirm `python --version` shows 3.11 or later (`python3` on Linux or macOS).
-3. Run the three [required checks](release-manifest.md#required-checks).
-4. Run `python -m pc.demo --open` and follow the walkthrough below.
+The page opens on [127.0.0.1:8008](http://127.0.0.1:8008/). On Windows, [Start-demo.cmd](../../Start-demo.cmd) checks the port and opens the same page. Keep the terminal running. Leave dictation and read-aloud off for offline use. Press Ctrl+C to shut down.
 
 ## Typed demo walkthrough
 
-Use the built-in preview. Type each input and press send. Inputs come from `pc/demo_scenarios/scenarios.json`.
+Use the built-in preview. Open **Request path** after a reply to inspect the routing. The [scenario pack](../../pc/demo_scenarios/scenarios.json) contains the exact API expectations for independent cases.
 
-| Step | Do this | Expected |
+| Step | Action | Expected observation |
 | --- | --- | --- |
-| 1 | Type **حرك إيدك** | Arm waves. Status stays **Stopped**. One command sent. |
-| 2 | Type **ابتسم** | Face turns happy. Wheels stay stopped. |
-| 3 | Type **ما تتحركش شمال** | Arabic clarification. Zero commands sent. |
-| 4 | Type **المحاكي بيوضح إيه؟** | Egyptian Arabic caption labelled **Offline example**. Last action stays the wave. |
-| 5 | Type **المحاكي بيوضح إيه؟** with **Simulate chat timeout** on, then again with it off | First caption labelled **CHAT FALLBACK**, second **OFFLINE EXAMPLE**. Zero commands each time. |
-| 6 | Click **Rehearse link loss**, wait for **Heartbeat lost** and **Stopped**, click **Reconnect** | Wheels stop about 1 s after the last heartbeat and stay stopped after reconnect. |
-| 7 | Click **Rehearse link loss** again, then type **لا، قف** | Preview stops at once, before the watchdog. |
+| 1 | Drag the robot, then choose **Reset view**. Send **لوّح بإيدك**. | The arm waves and the drive stays stopped. |
+| 2 | Send **ابتسم**. | A happy face appears. **Last command** reads **Smile** (`set_emotion`). |
+| 3 | Send **ما تتحركش شمال**. | The reply asks for clarification. No command is sent. |
+| 4 | Ask **المحاكي بيوضح إيه؟**. | An **Offline example** caption appears. **Smile** is still the last command. |
+| 5 | In **Guided rehearsal**, enable **Simulate chat timeout**, close the panel and repeat the question. Turn the switch off and ask again. | **Chat fallback** appears, then **Offline example**. Neither reply sends a command. |
+| 6 | Choose **Guided rehearsal** → **Rehearse link loss**. Wait for **Heartbeat lost**, then choose **Reconnect**. | Simulated speed briefly reaches 0.12 m/s and returns to zero after about one second. Reconnecting keeps the drive stopped. |
+| 7 | Prepare **لا، قف** in the chat box before starting another link-loss cycle. Press Enter as soon as movement starts. Repeat using **Stop**. | Each explicit stop takes effect before the watchdog if submitted within the first second. Wait for heartbeat loss and reconnect after each cycle. |
 
-Check that `GET http://127.0.0.1:8008/api/status` shows `moving=false` with both speeds at zero after every step.
+During the link-loss test, [status JSON](http://127.0.0.1:8008/api/status) briefly shows `moving=true`. Check for `moving=false` and both speeds at zero after stopping. The last action alone cannot tell you whether the robot is moving.
 
 ## Recovery guide
 
-| Problem | What you see | Fix |
-| --- | --- | --- |
-| **Port 8008 is busy** | The demo fails to start, or the page is another program | Start on another port: `python -m pc.demo --open --port 8010`. To find the owner on Windows: `netstat -ano \| findstr :8008`. |
-| **Standalone simulator port 8765 is busy** | `simulator.py` fails to start | `python pc/simulator/simulator.py --port 8766`, then `python -m pc.demo --open --simulator-port 8766`. QA check: `--base-url http://127.0.0.1:8766`. |
-| **Local simulator unavailable** | The page reports the simulator as unavailable and hides its telemetry. Offline questions still work. | Start `python pc/simulator/simulator.py`. The same page recovers without a reload. If you only need the demo, drop `--simulator-port` and use the built-in preview. |
-| **Backend (Ollama) timeout or down** | Reply is labelled **Chat fallback**. No command is sent. | Expected behaviour. Use the offline answer. To restore the model, check the tag with `ollama list` and relaunch with `--ollama-model TAG`. To rehearse the failure on purpose, add `--ollama-port 9`. |
-| **Model tag not installed** | Chat falls back on every question | Run `ollama list`, use an installed tag, or omit `--ollama-model` for offline mode. |
-| **Wheels keep "moving" after a stop** | `moving=true` in `/api/status` | Click **Stop** or type **قف**. If it persists, restart the demo and report it with the launch command and the `/api/status` output. |
-| **`blackbox_check.py` exits with 2** | Setup problem (URL not loopback, or simulator unreachable) | Start the simulator first and use a `127.0.0.1` URL. Exit 1 means a check failed; exit 0 means all passed. |
-| **`npm test` fails with `ERR_MODULE_NOT_FOUND`** | `ajv` is not installed | Run `npm ci` in `protocols/` once with internet. `node --test audit.test.mjs` works without it. |
-| **`No module named pytest`** | Intent or speech-input tests will not start | `python -m pip install pytest`. These tests are optional for the demo. |
+| Symptom | Recovery |
+| --- | --- |
+| Port 8008 is busy | Start `python -m pc.demo --open --port 8010`. Use the new port for status checks. |
+| Standalone simulator port is busy | In separate terminals run `python pc/simulator/simulator.py --port 8766` and `python -m pc.demo --open --simulator-port 8766`. |
+| **Simulator unavailable** | Restart the standalone simulator on the selected port. The page hides telemetry, answers offline questions and recovers when valid status returns. To use the built-in simulator, restart the demo without `--simulator-port`. |
+| **Invalid status** or a missing acknowledgement | Check that the selected port serves the v1 simulator. Wait for a valid status before repeating any command. |
+| **Demo disconnected** | Restart `pc.demo` on the original port. The open page keeps polling. |
+| **Chat fallback** on every question | Disable the rehearsal timeout. For optional Ollama, check `ollama list` and launch with `--ollama-model TAG` using an installed tag. Omit the flag to return to the offline examples. |
+| A still image appears | The local poster keeps chat and status usable. Use a WebGL 2 browser with graphics acceleration for 3D interaction. |
+| Speed remains nonzero after Stop | End the rehearsal, save the launch command and status output for diagnosis, then restart the simulator. |
 
-## Known issues
-
-None approved yet. Record any issue the teammate hits in [qa-verification-record.md](qa-verification-record.md) and have the project lead approve it before listing it here.
-
-## Handoff
-
-Open one PR to `main` from `feat/59-offline-release-handoff`, include `Closes #59` and the commands and results from the verification record, and request lead review per [CONTRIBUTING.md](../../CONTRIBUTING.md).
+For an independent recheck, record the commit, OS, Python version, observed outputs and one recovery case in the release review. Attach the [strict report](../../pc/qa/final_round/README.md) after checking it for local paths. Track any unresolved issue with its reproduction steps and approval link.

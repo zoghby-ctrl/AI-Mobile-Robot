@@ -1,41 +1,40 @@
-# Final offline regression (issue #58)
+# Offline release regression
 
-One command runs the whole laptop-only regression from a clean checkout and writes a report with the tested commit, exact commands, environment, observed output and a PASS / FAIL / PENDING verdict for every case. It reuses the repo's existing checks and adds only what the final round needs. Python 3.11+ and the standard library are enough. Node.js 18+, a C++17 compiler (g++, clang++ or CMake) and `pytest` unlock the optional groups; if one is missing, its cases are reported as PENDING, never as passed.
+Run the suite in a clean Git checkout to capture the exact commit and observed results. For the quick demo on an extracted archive, use the [three laptop checks](../../../docs/software-release/release-manifest.md#required-checks) instead. An archive has no Git history, so the checkout check will be pending.
 
-## Run
+## Prepare the test environment
 
-Commit your work first, because a dirty tree is a failure unless you pass `--allow-dirty`. From the repository root:
-
-```powershell
-python pc/qa/final_round/run_final_regression.py
-```
-
-POSIX shell:
+Use Python 3.11+, Git, Node.js with npm, CMake and a C++17 compiler. The [release manifest](../../../docs/software-release/release-manifest.md) lists tested versions. From the repository root, activate a virtual environment and prepare the dependencies once before going offline.
 
 ```sh
-python3 pc/qa/final_round/run_final_regression.py
+python -m pip install -r pc/voice/stt/requirements.txt -r pc/vision/requirements-opencv.txt
+npm ci --prefix protocols --no-audit --no-fund --ignore-scripts
 ```
 
-Options: `--skip-live` (no servers), `--strict` (PENDING makes the exit code 1), `--out DIR`. Exit code 0 means no FAIL, 1 means at least one FAIL. The run takes about two minutes. Reports go to `pc/qa/final_round/reports/final-regression-<time>/report.md` and `report.json`. That folder is ignored by Git. Attach `report.md` to the PR and send it to the release owner.
+The speech and intent checks use NumPy and pytest. OpenCV adds optional vision coverage. On a headless machine, install `opencv-python-headless` in place of `opencv-python`. The protocol tests need the locked Ajv package. The runner itself never installs dependencies or downloads models.
 
-## What is covered
+## Run and read the report
 
-| Group | Cases |
+```sh
+python pc/qa/final_round/run_final_regression.py --strict
+```
+
+Reports appear in `pc/qa/final_round/reports/final-regression-*/` as `report.md` and `report.json`. Inspect the command, observed output and reproduction steps for any failure. The folder is ignored by Git. Review local paths before sharing a report. The [workflow](../../../.github/workflows/offline-regression.yml) also saves both files as the `offline-regression` artifact.
+
+- **PASS** means the observed output matched the case. A deliberately invalid timeline must be rejected.
+- **FAIL** makes the run exit with code 1.
+- **PENDING** identifies unavailable checks. With `--strict` any pending case also returns 1. A fully successful run returns 0.
+
+Use `--out DIR` for a different report location. For development, `--allow-dirty` marks verification of a clean checkout pending. `--skip-live` skips extra HTTP scenarios and leaves them pending. Individual module tests may still bind loopback ports.
+
+## Coverage
+
+| Area | Checks |
 | --- | --- |
-| Setup | Tested commit recorded, working tree clean. |
-| Existing checks | Demo, simulator, black-box (fixture and real simulator), Q&A, intent, dashboard, vision, gesture checker, speech input and output, protocol contract (`npm ci`, `npm test`), C++ drive controller. |
-| Built-in mode | Startup, every case in `pc/demo_scenarios/scenarios.json` replayed over the demo's HTTP API (wave, smile, typed STOP, ambiguous text, project and unknown questions, chat fallback and recovery, link loss and recovery), Stop button, ambiguous text. |
-| Loopback mode | Real simulator on a free port plus `pc.demo --simulator-port`: connect, wave, ambiguous text, chat fallback and recovery, typed STOP, Stop button, simulator outage and recovery, heartbeat loss and recovery. |
-| Dashboard and vision | Sample frames all appear, sample speeds stay within the v1 limits, live mode connected, disconnected and recovered. Vision OK, STALE and ABSENT states. |
-| Expressions and audio | C++ preview builds, six expressions and both gestures exported, idle blink frames differ, gesture timeline accepted. Generated audio success, synthesis failure and playback failure. |
-| New final-round paths | #45 preflight, #49 contact sheet, #53 vision recovery, #55 STOP parity, #56 link errors. Each is PENDING until its files land in the checkout, then the runner uses its tests or asks for a case to be added. |
+| Startup and packaging | Git revision, startup check, 3D assets, print manifest, voice console and runner tests |
+| Browser services | Eight built-in scenarios, Stop, ambiguous text, timeout, outage, watchdog and reconnect against a standalone simulator |
+| Protocol and telemetry | Node contract and audit tests, simulated USB, valid dashboard ranges, sample and live states, vision loss and recovery |
+| Speech and language | Intent, offline Q&A, generated audio, captions, synthesis and playback failures |
+| C++ host | Drive stop behavior, expression sheet, six PBM sequences, blink transition and gesture timeline |
 
-## Reading a verdict
-
-- **PASS**: the command or observation matched. The report shows the output tail.
-- **FAIL**: something observed differs from the contract. The report lists the smallest reproduction. File it against the final-round issue that owns the path.
-- **PENDING**: not verified, with the reason (missing tool, work not merged, or no git).
-
-The runner never edits files outside `pc/qa/final_round/`, builds into a temporary folder and stops every server it starts.
-
-`npm run audit` is deliberately not part of the run. It is the protocol PR's scope check and fails on any branch that changes files outside `protocols/`.
+Use [the typed walkthrough](../../../docs/software-release/README.md#typed-demo-walkthrough) to check visuals. The regression uses local HTTP and generated data. Hardware, live model quality and browser appearance require separate checks.

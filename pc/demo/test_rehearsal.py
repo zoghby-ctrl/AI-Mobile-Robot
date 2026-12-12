@@ -3,13 +3,16 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from functools import partial
+import gzip
+from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import struct
 from threading import Event, Thread
 import unittest
 from unittest.mock import patch
 
-from pc.demo.__main__ import DemoHandler
+from pc.demo.__main__ import ASSETS, DemoHandler
 from pc.demo.interaction import Chat
 from pc.demo.localhost import request_json
 from pc.demo.robot import LoopbackRobot, PreviewRobot
@@ -69,6 +72,33 @@ class RecordingSimulator(Sim):
 
 
 class RehearsalTest(unittest.TestCase):
+    def test_local_studio_assets_and_mesh_layout(self):
+        with serve(partial(DemoHandler, demo=None)) as port:
+            for path, (_, content_type) in ASSETS.items():
+                with self.subTest(path=path):
+                    connection = HTTPConnection("127.0.0.1", port, timeout=4)
+                    self.addCleanup(connection.close)
+                    connection.request("GET", path)
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.getheader("Content-Type"), content_type)
+                    data = response.read()
+                    self.assertTrue(data)
+                    if path == "/robot.mesh":
+                        self.assertEqual(response.getheader("Content-Encoding"), "gzip")
+                        mesh = gzip.decompress(data)
+                        magic, vertices, indices = struct.unpack_from("<4sII", mesh)
+                        self.assertEqual(magic, b"ECU1")
+                        self.assertEqual(len(mesh), 12 + vertices * 12 + indices * 4)
+                        self.assertGreater(vertices, 0)
+                        self.assertEqual(indices % 3, 0)
+                        self.assertEqual(set(mesh[23:12+vertices*12:12]), set(range(8)))
+                        self.assertLess(max(struct.unpack_from(f"<{indices}I", mesh, 12 + vertices * 12)), vertices)
+                    elif path.endswith(".woff2"):
+                        self.assertEqual(data[:4], b"wOF2")
+                    elif path == "/robot.webp":
+                        self.assertEqual(data[8:12], b"WEBP")
+
     def assert_stopped(self, status):
         self.assertFalse(status["moving"])
         self.assertEqual((status["linear_mps"], status["angular_rps"]), (0.0, 0.0))

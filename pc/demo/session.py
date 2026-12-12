@@ -5,7 +5,7 @@ import time
 
 from pc.intent.parser import classify
 
-from .localhost import LocalServiceError
+from .localhost import InvalidReply, LocalServiceError
 from .robot import PreviewRobot, rejected
 
 
@@ -26,11 +26,12 @@ class DemoSession:
         self._command_lock = Lock()
         self._heartbeat_lock = Lock()
         self._paused = False
+        self._verified = False
         self._closed = Event()
         self._worker = Thread(target=self._keep_alive, name="demo-heartbeat", daemon=True)
 
     def start(self):
-        self._robot.heartbeat()
+        self._send_heartbeat()
         self._worker.start()
         if self._chat.model:
             Thread(target=self._chat.warmup, name="demo-model-warmup", daemon=True).start()
@@ -39,27 +40,38 @@ class DemoSession:
         self._closed.set()
         self._worker.join(timeout=2)
 
+    def _send_heartbeat(self):
+        # A late simulator must not block startup. Verify its v1 status before
+        # the first POST and again after an outage. Never replay commands.
+        try:
+            if not self._verified:
+                self._robot.status()
+            self._robot.heartbeat()
+        except LocalServiceError:
+            self._verified = False
+        else:
+            self._verified = True
+
     def _keep_alive(self):
         while not self._closed.wait(HEARTBEAT_INTERVAL):
             with self._heartbeat_lock:
                 if self._paused:
                     self._robot.tick()
                 else:
-                    try:
-                        self._robot.heartbeat()
-                    except LocalServiceError:
-                        # The next tick retries. A missed beat is visible in status.
-                        pass
+                    self._send_heartbeat()
 
     def status(self):
         try:
             robot_status = self._robot.status()
-        except LocalServiceError:
+        except LocalServiceError as error:
             # A simulator outage does not take the conversation service offline.
-            robot_status = None
+            status = {"simulator_available": False}
+            if isinstance(error, InvalidReply):
+                status["simulator_error"] = "invalid"
+        else:
+            status = {**robot_status, "simulator_available": True}
         return {
-            **(robot_status or {}),
-            "simulator_available": robot_status is not None,
+            **status,
             "heartbeat_paused": self._paused,
             "simulator_source": self._robot.source,
             "chat_mode": "ollama" if self._chat.model else "offline",

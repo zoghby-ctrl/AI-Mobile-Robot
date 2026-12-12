@@ -6,11 +6,15 @@ From the repository root, start the rehearsal with Python 3.11 or later and a br
 python -m pc.demo --open
 ```
 
-The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open, or press Ctrl+C to stop. Use `--port 8010` if the default port is busy. The built-in preview and offline answers run without devices, internet or credentials.
+The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open, or press Ctrl+C to stop. Use `--port 8010` if the default port is busy. The built-in preview and typed offline answers need only Python's standard library. Leave dictation, read-aloud, USB and Ollama off for a fully offline browser rehearsal.
+
+Try **لوّح بإيدك** to wave, **ابتسم** to smile or **المحاكي بيوضح إيه؟** to ask about the simulator. Watch the command and speed readouts. The robot moves only in the simulator. The optional USB link mirrors conversation states on the physical OLED.
 
 ## Rehearse in this order
 
-Follow **Guided rehearsal** in the built-in preview. The [scenario pack](../demo_scenarios/README.md) records the exact Egyptian Arabic inputs and expected simulator state. The Stop button stays available while a local model is replying.
+Drag the [Blender assembly](../../mechanical/cad/Robot-assembly.blend) to orbit it. Use the view controls for zoom, rotation and reset. With the canvas focused, arrow keys orbit, + and − zoom, and Home resets the view. Expand the stage to present the robot and press Escape to return. Browsers without WebGL 2 show a still render. The model, poster and fonts are [bundled locally](../../tools/model/README.md).
+
+Open **Guided rehearsal** for the walkthrough, timeout switch and link-loss action. Use **Show more** for the remaining Arabic prompts. After each reply, **Request path** explains how the message was handled. The [scenario pack](../demo_scenarios/README.md) records the exact inputs and expected simulator state. **Stop** stays available while a local model is replying.
 
 Run the automated offline rehearsal and the simulator fixture check from a clean checkout.
 
@@ -18,6 +22,19 @@ Run the automated offline rehearsal and the simulator fixture check from a clean
 python -m unittest discover -s pc/demo -p "test_*.py" -v
 python -m pc.demo_scenarios.validate
 python pc/qa/blackbox_check.py --use-fixture
+```
+
+## Optional OLED over USB
+
+1. Use a DevKit running [RobotController](../../firmware/Board-sketches/RobotController/RobotController.ino). Close Serial Monitor and the [laptop voice controller](../robot_voice/README.md) to release the serial port.
+2. In a browser with Web Serial enabled, open **Settings**, click **Connect OLED via USB** and choose the DevKit port. The button stays hidden in browsers without Web Serial. The demo waits two seconds for the board to restart.
+3. Send a question or use dictation. After connection the browser writes single ASCII bytes at 115200 baud. `I` means idle, `L` listening, `T` thinking and `S` speaking. A fast offline answer can finish before a thinking frame is visible. Only speech playback triggers `S`. The browser sends no microphone requests, servo commands, wheel commands or conversation text over USB.
+4. Choose **Disconnect OLED** before switching applications. This requests idle and releases the port. After cable loss, reconnect explicitly.
+
+Node.js 18 or newer runs the USB checks with a simulated port. No device or npm install is required.
+
+```powershell
+node --test pc/demo/face-link.test.mjs
 ```
 
 ## Optional voice and local model
@@ -30,7 +47,7 @@ python -m pc.demo --open --ollama-model qwen3:4b-instruct-2507-q4_K_M
 
 Use the tag from `ollama list`. To rehearse a real connection failure, add `--ollama-port 9` if that port is unused. The same question should show **Chat fallback**. Offline, an unfamiliar question may get an honest “I don’t know.” Ask اللي شايفينه محاكاة؟ for an offline answer about the build.
 
-Browser dictation fills the text field for review before submission. It uses the browser’s Egyptian Arabic speech service, which may send audio to its provider. Read-aloud uses any Egyptian Arabic voice installed in the browser. The caption is always visible and the rehearsal works with typed input.
+Browser dictation uses the laptop microphone and fills the text field for review before submission. The browser may send audio to its speech provider. Read-aloud prefers a local Egyptian Arabic voice. If only a remote voice is available, the checkbox warns that it sends reply text to the speech provider. Captions remain visible either way. For the robot microphone and local speech processing, use the [laptop voice controller](../robot_voice/README.md) separately.
 
 To exercise the team’s WAV adapters, install the optional STT dependencies and run the synthetic fixture rehearsal once:
 
@@ -42,9 +59,27 @@ python -m pc.demo --wav-input pc/voice/stt/fixtures/generated/stop.wav --wav-out
 
 Review the transcript before pressing Enter. You can also type a replacement. The terminal prints the reply as a caption. The optional output is a synthetic tone for checking the audio path. For a local Whisper transcript, follow the [STT setup](../voice/stt/README.md).
 
-## Team handoff
+## Standalone simulator
 
-The preview ships with the demo. Start the standalone simulator on loopback and run `python -m pc.demo --open --simulator-port 8765` to connect the browser demo to it. The demo accepts the simulator’s status, sends heartbeats every 250 ms, and uses its v1 command endpoint for wave, smile and STOP. The separate link-loss drive step is available in the built-in preview.
+Run these commands in separate terminals from the repository root. Either service can start first.
+
+```powershell
+python pc/simulator/simulator.py --port 8765
+python -m pc.demo --open --simulator-port 8765
+```
+
+The demo sends heartbeats every 250 ms while the simulator responds. It uses the [v1 protocol](../../protocols/README.md) for wave, smile and STOP. Only the built-in preview offers **Rehearse link loss**.
+
+| Browser status | What to do |
+| --- | --- |
+| Simulator unavailable | Start or restart the simulator on the selected port. The demo hides stale telemetry and still answers questions. |
+| Invalid status | Check that the port serves the v1 simulator. A partial or inconsistent status hides the readouts until the next valid response. |
+| Heartbeat lost | In the built-in rehearsal, click **Reconnect** after the watchdog expires. In standalone mode the demo retries the heartbeat automatically. |
+| Demo disconnected | Restart `python -m pc.demo` with the original port options. The page keeps polling. |
+
+The demo never retries a submitted command. If the acknowledgement is missing or malformed, check the next valid status before deciding whether to send another command. In standalone mode, restart the simulator while leaving the browser open. The page should regain a live heartbeat and show zero wheel speed.
+
+## Team handoff
 
 | Module | Integration |
 | --- | --- |
@@ -54,9 +89,9 @@ The preview ships with the demo. Start the standalone simulator on loopback and 
 | [Dashboard PR #37](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/37) and [offline QA PR #43](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/43) | Both use the shared status contract. The dashboard and independent runner can check the standalone simulator. |
 | [Drive control PR #42](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/42), [expressions PR #35](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/35), and [camera PR #36](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/36) | The browser shows a visual preview. Use the module checks during hardware bring-up. |
 
-On the assembled robot, check motor direction, STOP and link-loss timing, servo travel, OLED operation, the real camera feed, and microphone and speaker quality.
+Keep the wheel motors disconnected in this build. The simulator checks do not validate the physical face, camera, microphone or speaker.
 
-## Final offline rehearsal
+## Archived offline rehearsal
 
 Rehearsal on 9 December 2026 using a local browser and laptop simulation.
 

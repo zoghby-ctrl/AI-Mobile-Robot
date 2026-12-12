@@ -18,6 +18,13 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/demo.css": ("demo.css", "text/css; charset=utf-8"),
     "/demo.js": ("demo.js", "application/javascript; charset=utf-8"),
+    "/face-link.mjs": ("face-link.mjs", "application/javascript; charset=utf-8"),
+    "/studio.mjs": ("studio.mjs", "application/javascript; charset=utf-8"),
+    "/robot.mesh": ("robot.mesh.gz", "application/octet-stream"),
+    "/robot.webp": ("robot.webp", "image/webp"),
+    "/fonts/manrope.woff2": ("fonts/manrope.woff2", "font/woff2"),
+    "/fonts/plex-arabic.woff2": ("fonts/plex-arabic.woff2", "font/woff2"),
+    "/fonts/plex-arabic-bold.woff2": ("fonts/plex-arabic-bold.woff2", "font/woff2"),
 }
 MAX_TEXT_LENGTH = 200
 MAX_HISTORY_TURNS = 4
@@ -81,10 +88,12 @@ class DemoHandler(BaseHTTPRequestHandler):
         # Avoid a line for every status poll.
         pass
 
-    def _send(self, code, body, content_type):
+    def _send(self, code, body, content_type, *, compressed=False):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        if compressed:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
@@ -103,7 +112,12 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._json(403, {"error": "Open the demo on its localhost address."})
         elif self.path in ASSETS:
             filename, content_type = ASSETS[self.path]
-            self._send(200, (STATIC / filename).read_bytes(), content_type)
+            try:
+                data = (STATIC / filename).read_bytes()
+            except OSError:
+                self._json(404, {"error": "Missing demo asset. Run tools/preflight/check.py."})
+                return
+            self._send(200, data, content_type, compressed=filename.endswith(".gz"))
         elif self.path == "/favicon.ico":
             self._send(204, b"", "image/x-icon")
         elif self.path == "/api/status":
@@ -183,7 +197,6 @@ def main():
 
     try:
         robot = LoopbackRobot(args.simulator_port) if args.simulator_port is not None else PreviewRobot()
-        robot.status()
         demo = DemoSession(robot, Chat(args.ollama_model, args.ollama_port))
         if args.wav_input:
             demo.start()

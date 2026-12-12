@@ -141,6 +141,83 @@ void expiryOnHeartbeatCheck() {
           "500 ms: heartbeat stops the expired move immediately");
 }
 
+// Selected v1 drive steps from protocols/fixtures/scenarios.json. The caller
+// owns schema validation and converts Unix age to a remaining TTL at ingress.
+struct ParityTrial {
+    FakeClock clock;
+    FakeDriveOutput motor;
+    DriveController drive{clock, motor};
+
+    void expect(const string& step, double linear, double angular) const {
+        if (motor.history.empty()) {
+            check(false, step + " produced no motor output");
+            return;
+        }
+        const auto& output = motor.history.back();
+        cout << "  " << step << " @ " << clock.nowMs() << " ms"
+             << " | expected=(" << linear << ", " << angular << ")"
+             << " | command=(" << drive.commandedLinearMps() << ", "
+             << drive.commandedAngularRps() << ")"
+             << " | output=(" << output.linear_mps << ", " << output.angular_rps << ")\n";
+        check(drive.commandedLinearMps() == linear && drive.commandedAngularRps() == angular &&
+              output.linear_mps == linear && output.angular_rps == angular &&
+              drive.isMoving() == (linear != 0.0 || angular != 0.0),
+              step);
+    }
+
+    void advance(int ms) {
+        clock.advance(ms);
+        drive.update();  // Sample immediately afterwards, without a new request.
+    }
+};
+
+void stopParityCheck() {
+    cout << "Check E: v1 STOP and timeout parity\n";
+    const int previousFailures = g_failures;
+    ParityTrial stop;
+    stop.expect("startup telemetry", 0, 0);
+    stop.drive.onHeartbeat();
+    stop.drive.onCommand({CommandType::Turn, 4, 1000, 0, -0.8});
+    stop.expect("valid turn", 0, -0.8);
+    stop.drive.onCommand({CommandType::Stop, 0, 0, 0, 0});
+    stop.expect("stale low-seq stop while moving", 0, 0);
+    check(stop.drive.lastStopReason() == StopReason::ExplicitStop, "STOP applied");
+    stop.advance(1000);
+    stop.drive.onCommand({CommandType::Stop, 99, 0, 0, 0});
+    stop.drive.onHeartbeat();
+    stop.drive.onCommand({CommandType::Move, 4, 1000, 0.1, 0});
+    stop.expect("reconnect duplicate rejected", 0, 0);
+    stop.drive.onCommand({CommandType::Move, 5, 1000, -0.25, 0});
+    stop.expect("next seq succeeds despite stop seq 99", -0.25, 0);
+
+    ParityTrial ttl;
+    ttl.drive.onHeartbeat();
+    ttl.drive.onCommand({CommandType::Turn, 1, 1000 - 800, 0, 0.4});
+    ttl.advance(199);
+    ttl.expect("aged turn before deadline", 0, 0.4);
+    ttl.advance(1);
+    ttl.expect("exact monotonic deadline halts both speeds", 0, 0);
+    check(ttl.drive.lastStopReason() == StopReason::CommandExpired, "command expired");
+
+    ParityTrial link;
+    link.drive.onHeartbeat();
+    link.drive.onCommand({CommandType::Move, 1, 2000, 0.1, 0});
+    link.advance(999);
+    link.expect("heartbeat healthy at 999 ms", 0.1, 0);
+    link.advance(1);
+    link.expect("heartbeat loss at 1000 ms halts movement", 0, 0);
+    check(link.drive.lastStopReason() == StopReason::HeartbeatLost, "heartbeat expired");
+    link.advance(1);
+    link.drive.onHeartbeat();
+    link.advance(1);
+    link.expect("no latent movement", 0, 0);
+    link.drive.onCommand({CommandType::Move, 2, 1000, 0.1, 0});
+    link.expect("fresh command after recovery", 0.1, 0);
+
+    cout << (g_failures == previousFailures ? "V1 STOP PARITY PASSED" : "V1 STOP PARITY FAILED")
+         << endl;
+}
+
 int main() {
     FakeClock clock;
     FakeDriveOutput motor;
@@ -201,6 +278,7 @@ int main() {
     exactCutoffCheck();
     zeroSpeedCheck();
     expiryOnHeartbeatCheck();
+    stopParityCheck();
 
     cout << endl
          << (g_failures == 0 ? "ALL CHECKS PASSED" : "SOME CHECKS FAILED")

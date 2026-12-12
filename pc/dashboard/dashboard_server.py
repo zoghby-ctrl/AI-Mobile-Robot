@@ -26,18 +26,18 @@ MAX_HISTORY = 50
 
 
 def _is_num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    return type(v) is int or (type(v) is float and math.isfinite(v))
 
 
 FIELD_CHECKS = {
-    "simulated": lambda v: isinstance(v, bool),
+    "simulated": lambda v: v is True,
     "heartbeat_ok": lambda v: isinstance(v, bool),
     "moving": lambda v: isinstance(v, bool),
-    "linear_mps": _is_num,
-    "angular_rps": _is_num,
-    "last_action": lambda v: v is None or isinstance(v, str),
-    "last_seq": lambda v: v is None or (isinstance(v, int) and not isinstance(v, bool)),
-    "emotion": lambda v: isinstance(v, str),
+    "linear_mps": lambda v: _is_num(v) and abs(v) <= 0.25,
+    "angular_rps": lambda v: _is_num(v) and abs(v) <= 0.8,
+    "last_action": lambda v: v in (None, "stop", "gesture", "set_emotion", "move", "turn"),
+    "last_seq": lambda v: v is None or (type(v) is int and v >= 0),
+    "emotion": lambda v: v in ("idle", "happy", "thinking", "confused", "alert", "sad"),
 }
 
 
@@ -50,6 +50,11 @@ def validate_status(obj):
             return f"missing field: {key}"
         if not check(obj[key]):
             return f"invalid value for field: {key}"
+    linear, angular = obj["linear_mps"], obj["angular_rps"]
+    if (linear and angular) or obj["moving"] != bool(linear or angular):
+        return "inconsistent moving flag or speeds"
+    if obj["moving"] and (not obj["heartbeat_ok"] or obj["last_action"] == "stop"):
+        return "motion reported after stop or heartbeat loss"
     if "stop_reason" in obj and obj["stop_reason"] is not None and not isinstance(obj["stop_reason"], str):
         return "invalid value for field: stop_reason"
     return None

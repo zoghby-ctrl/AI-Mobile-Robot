@@ -9,7 +9,7 @@ from dashboard_server import fetch_live, validate_status
 
 VALID = {
     "simulated": True, "heartbeat_ok": True, "moving": True,
-    "linear_mps": 0.2, "angular_rps": 0.1,
+    "linear_mps": 0.2, "angular_rps": 0.0,
     "last_action": "move", "last_seq": 1, "emotion": "idle",
 }
 
@@ -43,7 +43,7 @@ class NonFiniteStatusTests(unittest.TestCase):
 
     def test_finite_speeds_accepted(self):
         self.assertIsNone(validate_status(VALID))
-        self.assertIsNone(validate_status({**VALID, "linear_mps": 0, "angular_rps": -0.5}))
+        self.assertIsNone(validate_status({**VALID, "last_action": "turn", "linear_mps": 0, "angular_rps": -0.5}))
 
 def math_is_json_parseable(result):
     json.loads(json.dumps(result, allow_nan=False))

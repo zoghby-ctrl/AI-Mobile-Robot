@@ -4,14 +4,25 @@ A small C++17 state machine that decides when the wheels may move. It runs on a 
 
 ## Build and run
 
-From the repository root:
+Run the host checks at the repository root with CMake and a C++17 compiler.
 
+```sh
+cmake -S firmware/main-controller -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release -R drive_stop_parity --verbose
+```
 
-g++ -std=c++17 -Wall -Wextra firmware/main-controller/control/host_exercise.cpp firmware/main-controller/control/drive_controller.cpp -o ../host_exercise.exe
-../host_exercise.exe
+Check E maps the [v1 fixtures](../../../protocols/fixtures/scenarios.json) to a fake clock and motor output. The caller validates the JSON envelope and subtracts the Unix age before handing the remaining lifetime to the drive controller. Time checks sample the fake motor immediately after `update()`, without submitting another request.
 
+| Input | Expected output |
+| --- | --- |
+| Startup, then a turn followed by an older STOP | Both commanded and recorded speeds zero at startup and after STOP |
+| STOP with sequence 99, heartbeat, duplicate 4 and fresh 5 | 4 rejected, 5 accepted. STOP left the previous sequence unchanged |
+| 1,000 ms turn already aged 800 ms | Angular speed 0.4 rad/s at 199 ms, zero at 200 ms |
+| 2,000 ms move with no further heartbeat | Moving at 999 ms, zero at 1,000 ms |
+| Heartbeat restored | Still stopped until a new move arrives |
 
-The program is saved outside the repository so no build output is committed. On Linux or Mac, use `-o ../host_exercise` and run `../host_exercise`. The program exits with code 0 only if every automated check passes.
+The executable prints expected, commanded and observed speeds, then `V1 STOP PARITY PASSED` and `ALL CHECKS PASSED` on success.
 
 ## What the exercise shows
 
@@ -33,7 +44,7 @@ Each line prints the state, whether the robot is moving, the last stop reason an
 14. Move while the hazard is on: refused.
 15. Hazard off and a valid command: motion resumes.
 
-After these 15 lines, four automated checks print PASS or FAIL:
+Checks A through D exercise additional edge cases.
 
 - Check A: a late heartbeat that arrives before `update()` does not hide a timeout. The wheels go to zero with `HeartbeatLost` and stay stopped until a fresh valid command arrives.
 - Check B: a heartbeat exactly 1000 ms old is expired. The previous move stops immediately, a second move is refused, and reconnecting with a fresh heartbeat and command works.

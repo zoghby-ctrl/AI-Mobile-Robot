@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import abc
+import math
 import os
 from dataclasses import dataclass
 from typing import Optional, Union
@@ -50,21 +51,28 @@ class SyntheticSource(FrameSource):
       ok       frames at `fps` forever
       stale    frames for `freeze_after_s`, then the source stays "open" but
                stops delivering (models a camera that hung)
+      recovery  pause for the configured interval, then resume at a later frame
       missing  the source never becomes available (models no camera)
     """
 
-    SCENARIOS = ("ok", "stale", "missing")
+    SCENARIOS = ("ok", "stale", "recovery", "missing")
     MARKER_SIZE = 16
     MARKER_VALUE = 255
 
     def __init__(self, width: int = 160, height: int = 120, fps: float = 15.0,
-                 scenario: str = "ok", freeze_after_s: float = 3.0) -> None:
+                 scenario: str = "ok", freeze_after_s: float = 3.0,
+                 freeze_duration_s: float = 2.0) -> None:
         if scenario not in self.SCENARIOS:
             raise ValueError(f"scenario must be one of {self.SCENARIOS}, got {scenario!r}")
         if width < 2 * self.MARKER_SIZE or height < 2 * self.MARKER_SIZE:
             raise ValueError(f"frame must be at least {2 * self.MARKER_SIZE}x{2 * self.MARKER_SIZE}")
-        if fps <= 0:
+        if not math.isfinite(fps) or fps <= 0:
             raise ValueError("fps must be > 0")
+        if not math.isfinite(freeze_after_s) or freeze_after_s < 0:
+            raise ValueError("freeze time must be non-negative and finite")
+        if not math.isfinite(freeze_duration_s) or freeze_duration_s <= 0:
+            raise ValueError("freeze duration must be positive and finite")
+        self.freeze_duration_s = freeze_duration_s
         self.width, self.height, self.fps = width, height, fps
         self.scenario, self.freeze_after_s = scenario, freeze_after_s
         self.name = f"synthetic(scenario={scenario})"
@@ -102,8 +110,11 @@ class SyntheticSource(FrameSource):
         if self._t0 is None:
             self._t0 = now
         elapsed = now - self._t0
-        if self.scenario == "stale" and elapsed >= self.freeze_after_s:
-            return None
+        if elapsed >= self.freeze_after_s:
+            if self.scenario == "stale":
+                return None
+            if self.scenario == "recovery" and elapsed < self.freeze_after_s + self.freeze_duration_s:
+                return None
         index = int(elapsed * self.fps)
         if index == self._last_index:
             return None

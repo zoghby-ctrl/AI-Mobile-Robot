@@ -1,0 +1,7 @@
+Robot production print set
+
+Use the quantities in PRINT-ORDER.csv. This package contains only the production set for one robot. It does not include the MG90S fit sample or optional alternate mounts.
+
+Suggested filament for every STL: matte dark charcoal or black. The green eyes are provided by a green-emitting OLED display panel. The face bezel stays dark to frame the display.
+
+Keep all STL dimensions in millimetres when importing into the slicer.

@@ -1,4 +1,7 @@
 # Embodied Local-AI Mobile Robot
+
+> Historical estimate for the October concept. See the [engineer handoff](../START-HERE.md) for the current boards and print set. Confirm quantities and quotes before ordering.
+
 ## Team onboarding, software plan, learning resources, and Egypt budget
 
 **Research snapshot:** 29 October 2026  

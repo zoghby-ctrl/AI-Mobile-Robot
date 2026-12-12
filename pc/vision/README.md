@@ -20,6 +20,7 @@ python -m pc.vision                              # synthetic frames, 10 s
 python -m pc.vision --ascii                      # also draw a small ASCII preview
 python -m pc.vision --scenario stale --freeze-after 3   # camera "hangs" after 3 s
 python -m pc.vision --scenario missing           # no camera at all
+python -m pc.vision --scenario recovery --freeze-after 1 --duration 4
 python -m pc.vision --duration 0                 # run until Ctrl-C
 ```
 
@@ -36,6 +37,10 @@ One status line every 0.5 s (`--print-every`):
 `--scenario stale` prints `[OK]` lines for the first seconds, then `[STALE]`
 lines with `age` growing and `fps` falling to 0.0. `--scenario missing` prints
 `[ABSENT]` immediately. Both are reproducible, since they need no real camera.
+
+`--scenario recovery` pauses the synthetic feed after `--freeze-after` seconds.
+The pause lasts the stale threshold plus two reporting intervals. Watch for
+`[OK]`, then `[STALE]` with `marker=n/a`, then a fresh `[OK]` with a new position.
 
 ### Stale-frame behavior
 

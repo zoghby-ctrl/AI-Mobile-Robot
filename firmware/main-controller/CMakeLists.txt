@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.17)
+project(robot_host_checks LANGUAGES CXX)
+
+enable_testing()
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+
+add_executable(host_exercise control/host_exercise.cpp control/drive_controller.cpp)
+if(MSVC)
+    target_compile_options(host_exercise PRIVATE /W4 /utf-8)
+else()
+    target_compile_options(host_exercise PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME drive_stop_parity COMMAND host_exercise)
+add_subdirectory(expressions)

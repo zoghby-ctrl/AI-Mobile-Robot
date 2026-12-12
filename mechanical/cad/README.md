@@ -1,7 +1,5 @@
-# Mechanical design
+# Robot CAD
 
-Store source CAD, export/print notes, and assembly records here. Split head and torso into printer-sized panels; include access panels, fastener locations, camera/OLED openings, cable paths, battery access, and a level fixed LiDAR mount if the optional scanner is approved.
+[Robot-assembly.blend](Robot-assembly.blend) is the editable square-speaker assembly used by the [3D demo exporter](../../tools/model/README.md). The [current STL set and quantities](../README.md) are the source for a print quote. Check dimensions against the actual modules before fabrication.
 
-## Head and audio mounts
-
-Use the [head and audio handoff](head-and-audio/README.md) for the editable assembly, matching STL exports, and measurements to take on the actual modules.
+The [revision 13 head and audio files](head-and-audio/README.md) preserve the earlier round-speaker design and seven matching exports. Keep its P05 and P08 parts together and separate from the current square-speaker set.

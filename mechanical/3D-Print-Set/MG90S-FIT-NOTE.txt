@@ -1,0 +1,8 @@
+MG90S nominal-fit note
+
+The TowerPro manufacturer lists the MG90S envelope as 22.8 x 12.2 x 28.5 mm. Its public product page does not specify the mounting-hole centre pitch or the shaft axis offset from the mounting tabs. Other MG90S drawings use differing tab dimensions.
+
+The supplied robot parts use the standard MG90S form factor. The fit coupon is excluded from this print set as requested. Do not scale the STL files. Exact fit to a specific servo cannot be certified from the MG90S model name alone.
+
+Manufacturer reference: https://towerpro.com.tw/product/mg90s-3/
+Dimensioned retailer drawing: https://tams-online.de/epages/642f1858-c39b-4b7d-af86-f6a1feaca0e4.sf/de_DE/?ObjectPath=/Shops/642f1858-c39b-4b7d-af86-f6a1feaca0e4/Products/70-05213-01

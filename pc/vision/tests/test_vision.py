@@ -39,6 +39,32 @@ def run(source, seconds, stale_after=1.0, print_every=0.25):
 
 
 class SyntheticPreviewTests(unittest.TestCase):
+    def test_recovery_first_fresh_frame_replaces_stale_marker(self):
+        clock = FakeClock()
+        source = SyntheticSource(fps=4, scenario="recovery", freeze_after_s=1)
+        monitor = FrameMonitor(source.name, clock(), stale_after_s=1)
+
+        def sample(delay):
+            clock.sleep(delay)
+            frame = source.read(clock())
+            if frame is not None:
+                monitor.on_frame(frame, clock(), detect_marker(frame))
+            return monitor.report(clock(), source.is_available())
+
+        sample(0)
+        before = sample(0.75)
+        self.assertEqual(before.status, Status.OK)
+        self.assertEqual(sample(1).status, Status.OK)  # exactly the limit
+        stale = sample(0.25)
+        self.assertEqual(stale.status, Status.STALE)
+        self.assertEqual(stale.frame_age_s, 1.25)
+        self.assertIsNone(stale.marker)
+        after = sample(1)
+        self.assertEqual(after.status, Status.OK)
+        self.assertEqual(after.frame_age_s, 0)
+        self.assertNotEqual(after.marker, before.marker)
+        self.assertEqual(after.marker.x, source.marker_origin(12)[0] + 7.5)
+
     def test_ok_reports_fresh_frames_fps_and_marker(self):
         reports, _ = run(SyntheticSource(fps=15), 3.0)
         last = reports[-1]
@@ -152,12 +178,20 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.stale_after_from_env({}), config.DEFAULT_STALE_AFTER_S)
 
     def test_bad_stale_value_is_rejected(self):
-        for bad in ("abc", "0", "-1"):
+        for bad in ("abc", "0", "-1", "nan", "inf"):
             with self.assertRaises(ValueError):
                 config.stale_after_from_env({"VISION_STALE_AFTER_S": bad})
 
 
 class CliTests(unittest.TestCase):
+    def test_cli_recovery(self):
+        clock, lines = FakeClock(), []
+        preview.main(["--scenario", "recovery", "--freeze-after", "1", "--duration", "4"],
+                     clock=clock, sleep=clock.sleep, emit=lines.append)
+        self.assertTrue(lines[0].startswith("[OK]"))
+        self.assertTrue(any("[STALE]" in line and "marker=n/a" in line for line in lines))
+        self.assertTrue(lines[-1].startswith("[OK]"))
+
     def test_cli_stale_demo_command_from_readme(self):
         clock, lines = FakeClock(), []
         code = preview.main(["--scenario", "stale", "--freeze-after", "1", "--duration", "4"],
@@ -180,7 +214,7 @@ class ScopeGuardTests(unittest.TestCase):
     def test_no_drive_or_network_imports(self):
         found = set()
         for path in PKG.glob("*.py"):
-            for node in ast.walk(ast.parse(path.read_text())):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Import):
                     found.update(a.name for a in node.names)
                 elif isinstance(node, ast.ImportFrom) and node.module:

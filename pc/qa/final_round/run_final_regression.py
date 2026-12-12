@@ -9,14 +9,16 @@ It reuses the repo's existing checks, replays the shared Egyptian Arabic demo
 scenarios against both demo modes (built-in preview and loopback simulator), and
 writes a Markdown + JSON report with the tested commit, exact commands,
 environment, observed output and a PASS / FAIL / PENDING verdict per case.
-Nothing here needs hardware, the internet or credentials (except `npm ci`).
+Run optional dependency setup separately. The runner never installs packages.
 """
 import argparse
+from contextlib import ExitStack
 import hashlib
 import importlib.util
 import json
 import os
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -38,7 +40,7 @@ OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # ignore 
 
 # ---------------------------------------------------------------- helpers
 def shown(args):
-    return " ".join("python" if a == PY else str(a) for a in args)
+    return subprocess.list2cmdline(["python" if a == PY else str(a) for a in args])
 
 
 def result(case_id, group, title, verdict, detail="", commands=(), output="", repro=()):
@@ -99,14 +101,18 @@ def same(a, b):
 def git_info(root=ROOT):
     def git(*args):
         try:
-            done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, timeout=20)
+            done = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
             return done.stdout.strip() if done.returncode == 0 else None
         except (OSError, subprocess.TimeoutExpired):
             return None
-    commit = git("rev-parse", "HEAD")
+    # An extracted handoff can live inside an unrelated Git working tree.
+    top = git("rev-parse", "--show-toplevel")
+    commit = git("rev-parse", "HEAD") if top and Path(top).resolve() == root.resolve() else None
     if not commit:
         return {"commit": None, "branch": None, "dirty": None, "changes": ""}
-    changes = git("status", "--porcelain") or ""
+    changes = git("status", "--porcelain")
+    if changes is None:
+        raise RuntimeError("Could not verify the Git working tree")
     return {"commit": commit, "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
             "dirty": bool(changes), "changes": changes}
 
@@ -123,18 +129,23 @@ def environment():
     return {"os": platform.platform(), "python": sys.version.split()[0], "executable": PY,
             "g++": tool_version("g++"), "clang++": tool_version("clang++"),
             "cmake": tool_version("cmake"), "node": tool_version("node"),
-            "npm": tool_version("npm"), "pytest": "installed" if module_available("pytest") else "not installed"}
+            "pytest": "installed" if module_available("pytest") else "not installed"}
 
 
 # ---------------------------------------------------------- command cases
 def command_case(case_id, group, title, args, *, must=(), expect_code=0, needs_module=None,
                  timeout=180, cwd=ROOT, repro=()):
     commands = [shown(args)]
-    if needs_module and not module_available(needs_module):
+    if isinstance(needs_module, str):
+        needs_module = (needs_module,)
+    missing_modules = [m for m in needs_module or () if not module_available(m)]
+    if missing_modules:
         return result(case_id, group, title, PENDING,
-                      f"{needs_module} is not installed (python -m pip install {needs_module})", commands)
+                      "Missing Python modules: " + ", ".join(missing_modules), commands)
     code, out = run_command(args, cwd=cwd, timeout=timeout)
     missing = [m for m in must if m not in out]
+    if "unittest" in args and not re.search(r"Ran [1-9]\d* tests? in ", out):
+        missing.append("nonempty unittest suite")
     if code == expect_code and not missing:
         return result(case_id, group, title, PASS, f"exit {code}", commands, tail(out))
     why = f"exit {code}, expected {expect_code}" + (f"; output lacks {missing}" if missing else "")
@@ -146,7 +157,10 @@ def checkout_case(allow_dirty):
     if info["commit"] is None:
         return result("env-checkout", "setup", "Tested commit and clean checkout", PENDING,
                       "not a git checkout, so the tested commit cannot be recorded", ["git rev-parse HEAD"])
-    if info["dirty"] and not allow_dirty:
+    if info["dirty"] and allow_dirty:
+        return result("env-checkout", "setup", "Tested commit and clean checkout", PENDING,
+                      "local edits allowed for development, clean checkout unverified", ["git status --porcelain"])
+    if info["dirty"]:
         return result("env-checkout", "setup", "Tested commit and clean checkout", FAIL,
                       "working tree has uncommitted changes; commit or stash them, or pass --allow-dirty",
                       ["git status --porcelain"], tail(info["changes"]))
@@ -173,94 +187,82 @@ def python_cases():
     c.append(command_case("py-gesture-valid", "expressions", "Gesture timeline checker accepts the valid sample", [py, "pc/gesture_check/check_timeline.py", "pc/gesture_check/fixtures/valid.txt"], must=["WAVE: events=4"]))
     c.append(command_case("py-gesture-invalid", "expressions", "Gesture timeline checker rejects the invalid sample (negative control)", [py, "pc/gesture_check/check_timeline.py", "pc/gesture_check/fixtures/invalid.txt"], expect_code=1, must=["SIDEWAYS"]))
     c.append(command_case("py-gesture-unit", "expressions", "Gesture checker unit tests", [py, "-m", "unittest", "discover", "-s", "pc/gesture_check"], must=["OK"]))
-    c.append(command_case("py-stt", "audio", "Speech-to-text fixture tests", [py, "-m", "pytest", "-q"], needs_module="pytest", cwd=ROOT / "pc/voice/stt", must=["passed"]))
+    c.append(command_case("py-stt", "audio", "Speech-to-text fixture tests", [py, "-m", "pytest", "pc/voice/stt/tests", "-q"], needs_module=("pytest", "numpy"), must=["passed"]))
     c.append(command_case("py-tts-unit", "audio", "Speech output tests (WAV format, hashes)", [py, "-B", "-m", "unittest", "discover", "-s", "pc/voice/tts", "-p", "test_*.py"], must=["OK"]))
     with tempfile.TemporaryDirectory() as tmp:
         for name, status in (("success", "played"), ("synthesis-failure", "synthesis_failed"), ("playback-failure", "playback_failed")):
             c.append(command_case(f"py-tts-{name}", "audio", f"Generated audio caption recovery: {name}",
                                   [py, "-B", "-m", "pc.voice.tts.demo_caption", "--case", name, "--output-dir", tmp], must=[f'"status": "{status}"']))
     c.append(command_case("py-runner-self", "runner", "Final-round runner self-test", [py, "-m", "unittest", "discover", "-s", "pc/qa/final_round"], must=["OK"]))
+    for case_id, group, title, folder in (
+        ("preflight", "setup", "Offline startup and port checks", "tools/preflight"),
+        ("print-set", "handoff", "Print manifest and STL dimensions", "tools/print_set"),
+        ("robot-voice", "audio", "Voice controller and fallback", "pc/robot_voice"),
+        ("scenario-tests", "demo", "Scenario validator tests", "pc/demo_scenarios"),
+    ):
+        c.append(command_case(case_id, group, title, [py, "-m", "unittest", "discover", "-s", folder], must=["OK"]))
+    recovery = command_case("vision-recovery", "vision", "Fresh frame after a stale feed",
+                            [py, "-m", "pc.vision", "--scenario", "recovery", "--freeze-after", "1",
+                             "--duration", "4", "--stale-after", "1"], must=["[OK]", "[STALE]", "marker=n/a"])
+    if recovery["verdict"] == PASS and not re.search(
+        r"\[OK\].*?\[STALE\][^\n]*marker=n/a.*?\[OK\][^\n]*marker=\(", recovery["output"], re.S
+    ):
+        recovery.update(verdict=FAIL, detail="Expected OK, STALE with no marker, then fresh OK with a marker")
+    c.append(recovery)
     return c
 
 
 def protocol_cases():
-    npm = shutil.which("npm")
-    if not npm or not shutil.which("node"):
-        return [result("node-protocol", "protocol", "Protocol contract (npm ci, npm test)", PENDING,
-                       "Node.js 18+ and npm are not on PATH", ["npm ci", "npm test"])]
-    cwd = ROOT / "protocols"
-    code, out = run_command([npm, "ci"], cwd=cwd, timeout=300)
-    if code != 0:
-        return [result("node-protocol", "protocol", "Protocol contract", PENDING,
-                       "npm ci failed (offline or registry blocked?); contract not exercised",
-                       ["cd protocols", "npm ci"], tail(out))]
-    # `npm run audit` is not run: it is the protocol PR's scope check and fails on any
-    # branch that changes files outside protocols/.
-    return [command_case("node-test", "protocol", "Protocol fixtures and schema (npm test)", [npm, "test"], cwd=cwd, must=["PASS"])]
-
-
-def compiler():
-    for name in ("g++", "clang++"):
-        found = shutil.which(name)
-        if found:
-            return found
-    return None
+    cases = []
+    for name, title, args in (
+        ("node-face", "Web Serial OLED synchronization", ["--test", "pc/demo/face-link.test.mjs"]),
+        ("node-audit", "Protocol audit tests", ["--test", "protocols/audit.test.mjs"]),
+        ("node-test", "Protocol fixtures and schema", ["protocols/verify.mjs"]),
+    ):
+        command = ["node", *args]
+        if not shutil.which("node"):
+            cases.append(result(name, "protocol", title, PENDING, "Install Node.js", [shown(command)]))
+        elif name == "node-test" and not (ROOT / "protocols/node_modules/ajv/package.json").is_file():
+            cases.append(result(name, "protocol", title, PENDING, "Run npm ci --prefix protocols once", [shown(command)]))
+        else:
+            cases.append(command_case(name, "protocol", title, command, must=["PASS"] if name == "node-test" else []))
+    return cases
 
 
 def firmware_cases():
-    cxx = compiler()
-    out = []
+    if not shutil.which("cmake") or (os.name != "nt" and not any(
+        shutil.which(c) for c in (os.getenv("CXX", "c++"), "clang++", "g++")
+    )):
+        return [result("cpp-build", "firmware", "C++ host checks", PENDING,
+                       "Install CMake and a C++17 compiler to build both host targets")]
     with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        exe_suffix = ".exe" if os.name == "nt" else ""
-        # Drive controller host exercise
-        if not cxx:
-            out.append(result("cpp-control", "firmware", "C++ drive controller host exercise", PENDING,
-                              "no g++ or clang++ on PATH", ["g++ -std=c++17 -Wall -Wextra firmware/main-controller/control/host_exercise.cpp firmware/main-controller/control/drive_controller.cpp -o host_exercise"]))
-        else:
-            exe = tmp / f"host_exercise{exe_suffix}"
-            build = [cxx, "-std=c++17", "-Wall", "-Wextra", "firmware/main-controller/control/host_exercise.cpp", "firmware/main-controller/control/drive_controller.cpp", "-o", exe]
-            code, text = run_command(build)
-            if code != 0:
-                out.append(result("cpp-control-build", "firmware", "C++ drive controller builds", FAIL, f"compiler exit {code}", [shown(build)], tail(text), [shown(build)]))
-            else:
-                out.append(command_case("cpp-control", "firmware", "C++ drive controller host exercise (STOP, expiry, heartbeat loss)", [exe], must=["ALL CHECKS PASSED"]))
-        # Expression preview (#49 area)
-        exp = ROOT / "firmware/main-controller/expressions"
-        frames = tmp / "expr_out"
-        cmake = shutil.which("cmake")
-        exe = None
-        if cmake:
-            cfg = [cmake, "-S", exp, "-B", tmp / "build", "-DCMAKE_BUILD_TYPE=Release"]
-            bld = [cmake, "--build", tmp / "build", "--config", "Release"]
-            cmds = [shown(cfg), shown(bld)]
-            code, text = run_command(cfg, timeout=240)
-            if code == 0:
-                code, text = run_command(bld, timeout=240)
-            for cand in (tmp / "build/expr_preview", tmp / "build/expr_preview.exe", tmp / "build/Release/expr_preview.exe"):
-                if cand.exists():
-                    exe = cand
-        elif cxx:
-            exe = tmp / f"expr_preview{exe_suffix}"
-            bld = [cxx, "-std=c++17", "-Wall", "-Wextra", "-Wpedantic", "-I", exp, exp / "preview_main.cpp", "-o", exe]
-            cmds = [shown(bld)]
-            code, text = run_command(bld, timeout=240)
-        else:
-            out.append(result("cpp-expr-build", "expressions", "Face and gesture host preview builds", PENDING, "no CMake, g++ or clang++ on PATH"))
-            return out
-        repro = ["printf '#include \"canvas.hpp\"\\nint main(){}\\n' > t.cpp",
-                 "g++ -std=c++17 -fsyntax-only -I firmware/main-controller/expressions t.cpp"]
-        if code != 0 or exe is None or not exe.exists():
-            out.append(result("cpp-expr-build", "expressions", "Face and gesture host preview builds (C++17)", FAIL,
-                              f"build exit {code}", cmds, tail(text), repro))
-            return out
-        out.append(result("cpp-expr-build", "expressions", "Face and gesture host preview builds (C++17)", PASS, "built", cmds, tail(text)))
-        run = [exe, "--out", frames]
-        code, text = run_command(run)
-        out.append(result("cpp-expr-run", "expressions", "Preview exports frames", PASS if code == 0 and "Total frames written" in text else FAIL,
-                          f"exit {code}", [shown(run)], tail(text)))
-        out.extend(expression_content(frames))
-    return out
+        build = Path(tmp) / "build"
+        frames = Path(tmp) / "expr_out"
+        commands = [
+            ["cmake", "-S", "firmware/main-controller", "-B", build],
+            ["cmake", "--build", build, "--config", "Release"],
+        ]
+        steps = []
+        for cmd in commands:
+            steps.append(shown(cmd))
+            code, output = run_command(cmd, timeout=240)
+            if code:
+                return [result("cpp-build", "firmware", "C++ host build", FAIL,
+                               f"exit {code}", steps, tail(output), steps)]
+        cases = [result("cpp-build", "firmware", "C++ host build", PASS, "built", steps, tail(output))]
+        for name, case_id, title, args, marker in (
+            ("host_exercise", "cpp-control", "Drive STOP, expiry and heartbeat parity", [], ["V1 STOP PARITY PASSED", "ALL CHECKS PASSED"]),
+            ("expr_preview", "cpp-expr-run", "Export face contact sheet, frames and gestures", ["--out", frames],
+             ["CONTACT SHEET PASSED", "Total frames written: 295"]),
+        ):
+            binary = name + (".exe" if os.name == "nt" else "")
+            exe = build / "bin" / "Release" / binary
+            if not exe.exists():
+                exe = build / "bin" / binary
+            cases.append(command_case(case_id, "firmware", title, [exe, *args], must=marker))
+        if cases[-1]["verdict"] == PASS:
+            cases.extend(expression_content(frames))
+        return cases
 
 
 def expression_content(frames):
@@ -274,6 +276,11 @@ def expression_content(frames):
                   f"missing or empty: {empty}" if empty else "all present", ["ls <out>/frames"], counts),
            result("cpp-expr-blink", "expressions", "Idle blink: IDLE frames are not all identical", PASS if len(idle_hashes) > 1 else FAIL,
                   f"{len(idle_hashes)} distinct IDLE frames", ["sha256 of <out>/frames/IDLE_*.pbm"])]
+    sheet = frames / "contact-sheet.svg"
+    svg = sheet.read_text(encoding="utf-8") if sheet.is_file() else ""
+    missing = [label for label in names[:6] + ["1400 ms", "1500 ms", "1700 ms"] if f">{label}</text>" not in svg]
+    res.append(result("cpp-sheet", "expressions", "Contact sheet with all six expression labels",
+                      FAIL if missing else PASS, f"missing: {missing}" if missing else "six labels present"))
     timeline = frames / "gesture_timeline.txt"
     if timeline.exists():
         res.append(command_case("cpp-gesture-timeline", "expressions", "Exported gesture timeline passes the checker",
@@ -283,68 +290,34 @@ def expression_content(frames):
     return res
 
 
-# -------------------------------------------------- new final-round paths
-NEW_PATHS = [
-    ("new-45-preflight", "#45 startup preflight", "tools/preflight", "unittest", ["-m", "unittest", "discover", "-s", "tools/preflight"]),
-    ("new-49-contact-sheet", "#49 expression contact sheet", None, "grep", None),
-    ("new-53-vision-recovery", "#53 vision loss and recovery scenario", None, "grep", None),
-    ("new-55-stop-parity", "#55 STOP/timeout parity", None, "grep", None),
-    ("new-56-link-errors", "#56 simulator disconnect and malformed replies", "pc/demo/test_simulator_link.py", "unittest", ["-m", "unittest", "discover", "-s", "pc/demo", "-p", "test_simulator_link.py"]),
-]
-GREP_TARGETS = {
-    "new-49-contact-sheet": ("firmware/main-controller/expressions", "contact"),
-    "new-53-vision-recovery": ("pc/vision", "recover"),
-    "new-55-stop-parity": ("firmware/main-controller/control", "parity"),
-}
-
-
-def tree_mentions(folder, word):
-    for path in (ROOT / folder).rglob("*"):
-        if path.is_file() and path.suffix in {".py", ".cpp", ".hpp", ".md", ".json", ".txt", ".txt"}:
-            if word in path.name.lower() or word in path.read_text(encoding="utf-8", errors="ignore").lower():
-                return str(path.relative_to(ROOT))
-    return None
-
-
-def new_path_cases():
-    out = []
-    for case_id, title, path, kind, args in NEW_PATHS:
-        if kind == "unittest":
-            if not (ROOT / path).exists():
-                out.append(result(case_id, "new-paths", title, PENDING, f"{path} is not in this checkout, so the work has not landed"))
-            else:
-                out.append(command_case(case_id, "new-paths", title, [PY, *args], must=["OK"]))
-        else:
-            folder, word = GREP_TARGETS[case_id]
-            hit = tree_mentions(folder, word)
-            if hit is None:
-                out.append(result(case_id, "new-paths", title, PENDING,
-                                  f"nothing about '{word}' under {folder}, so the work has not landed"))
-            else:
-                out.append(result(case_id, "new-paths", title, PENDING,
-                                  f"found {hit}; add a case here for the merged command, then re-run"))
-    return out
-
-
 # ---------------------------------------------------------- live services
 class Service:
     def __init__(self, args, ready_url, label):
         self.args, self.ready_url, self.label = [str(a) for a in args], ready_url, label
-        self.log = tempfile.TemporaryFile()
+        self.log = None
         self.proc = None
 
     def start(self, timeout=15):
+        self.log = tempfile.TemporaryFile()
+        try:
+            return self._start(timeout)
+        except BaseException:
+            self.stop()
+            raise
+
+    def _start(self, timeout):
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
         self.proc = subprocess.Popen(self.args, cwd=ROOT, env=env, stdout=self.log, stderr=subprocess.STDOUT)
-        deadline = time.time() + timeout
-        while time.time() < deadline:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
             if self.proc.poll() is not None:
                 raise RuntimeError(f"{self.label} exited early (code {self.proc.returncode}): {self.output()}")
             try:
                 if call("GET", self.ready_url, timeout=1)[0] == 200:
                     return self
             except (OSError, ValueError):
-                time.sleep(0.15)
+                pass
+            time.sleep(0.15)
         raise RuntimeError(f"{self.label} did not become ready in {timeout}s: {self.output()}")
 
     def stop(self):
@@ -355,6 +328,9 @@ class Service:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
+
+        if self.log:
+            self.log.close()
 
     def output(self):
         self.log.seek(0)
@@ -511,11 +487,11 @@ def move_on_simulator(sim_url, trace, seq=None):
 
 
 def wait_for(predicate, seconds, step=0.1):
-    start = time.time()
-    while time.time() - start < seconds:
+    start = time.monotonic()
+    while time.monotonic() - start < seconds:
         value = predicate()
         if value:
-            return time.time() - start
+            return time.monotonic() - start
         time.sleep(step)
     return None
 
@@ -667,11 +643,13 @@ def dashboard_cases():
 
     def live(trace):
         sim_port, dash_port = free_port(), free_port()
-        sim = sim_service(sim_port).start()
-        dash = Service([PY, "pc/dashboard/dashboard_server.py", "--mode", "live", "--port", dash_port, "--simulator-url", f"http://127.0.0.1:{sim_port}"],
+        with ExitStack() as stack:
+            sim = sim_service(sim_port).start()
+            stack.callback(sim.stop)
+            dash = Service([PY, "pc/dashboard/dashboard_server.py", "--mode", "live", "--port", dash_port, "--simulator-url", f"http://127.0.0.1:{sim_port}"],
                        f"http://127.0.0.1:{dash_port}/api/mode", "dashboard").start()
-        url = f"http://127.0.0.1:{dash_port}/api/status"
-        try:
+            stack.callback(dash.stop)
+            url = f"http://127.0.0.1:{dash_port}/api/status"
             env = call("GET", url)[1]; trace.note("simulator up", f"state={env['state']}")
             need(env["state"] == "ok" and env["status"]["simulated"] is True, "dashboard should be connected to the simulator")
             sim.stop()
@@ -682,8 +660,6 @@ def dashboard_cases():
             back = wait_for(lambda: call("GET", url)[1]["state"] == "ok", 5)
             env = call("GET", url)[1]; trace.note("simulator restarted", f"state={env['state']}")
             need(back is not None, "dashboard did not recover")
-        finally:
-            dash.stop(); sim.stop()
     return [
         live_case("dash-sample-states", "dashboard", "Dashboard sample mode cycles through every sample state", ["python pc/dashboard/dashboard_server.py --mode sample --port PORT", "poll GET /api/status"], sample),
         live_case("dash-sample-limits", "dashboard", "Dashboard sample speeds stay within the v1 protocol limits", ["read pc/dashboard/fixtures/sample_status.json"], bounds),
@@ -744,15 +720,19 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, default=HERE / "reports", help="report folder (ignored by Git)")
     parser.add_argument("--allow-dirty", action="store_true", help="do not fail on uncommitted changes")
     parser.add_argument("--strict", action="store_true", help="count PENDING as failure for the exit code")
-    parser.add_argument("--skip-live", action="store_true", help="skip the server-based cases")
+    parser.add_argument("--skip-live", action="store_true", help="skip extra live scenarios (module tests may still bind loopback)")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
 
     started = datetime.now(timezone.utc)
     meta = {"git": git_info(), "env": environment(), "started": started.strftime("%Y-%m-%d %H:%M:%S"),
             "invocation": "python pc/qa/final_round/run_final_regression.py" + (" " + " ".join(argv) if argv else "")}
     results = [checkout_case(args.allow_dirty)]
-    stages = [python_cases, protocol_cases, firmware_cases, new_path_cases]
-    if not args.skip_live:
+    stages = [python_cases, protocol_cases, firmware_cases]
+    if args.skip_live:
+        results.append(result("live", "setup", "Live HTTP scenarios", PENDING, "Skipped via --skip-live"))
+    else:
         stages += [builtin_scenario_cases, builtin_extra_cases, loopback_cases, dashboard_cases]
     for stage in stages:
         try:
@@ -764,7 +744,7 @@ def main(argv=None):
             results.append(r)
             print(f"{r['verdict']:8} {r['id']:26} {r['detail'].splitlines()[0] if r['detail'] else ''}", flush=True)
 
-    folder = args.out / started.strftime("final-regression-%Y%m%d-%H%M%S")
+    folder = args.out / started.strftime("final-regression-%Y%m%d-%H%M%S-%f")
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.md").write_text(render_report(meta, results), encoding="utf-8")
     (folder / "report.json").write_text(json.dumps({"meta": meta, "results": results}, ensure_ascii=False, indent=2), encoding="utf-8")

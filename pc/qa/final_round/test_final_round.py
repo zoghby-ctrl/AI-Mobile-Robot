@@ -2,6 +2,7 @@
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,6 +34,23 @@ class RunnerTests(unittest.TestCase):
     def test_not_a_git_checkout_is_unknown(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(rr.git_info(Path(tmp))["commit"])
+
+    def test_extracted_files_do_not_inherit_parent_checkout_identity(self):
+        with tempfile.TemporaryDirectory(dir=rr.ROOT) as folder:
+            self.assertIsNone(rr.git_info(Path(folder))["commit"])
+
+    def test_empty_suite_does_not_pass(self):
+        with patch.object(rr, "run_command", return_value=(0, "Ran 0 tests in 0.0s\nOK")):
+            verdict = rr.command_case("empty", "test", "test", [rr.PY, "-m", "unittest"])
+            self.assertEqual(verdict["verdict"], rr.FAIL)
+
+    def test_protocol_suite_never_installs_packages(self):
+        with patch.object(rr.shutil, "which", return_value="node"), \
+             patch.object(rr, "run_command", return_value=(0, "PASS")) as execute:
+            rr.protocol_cases()
+        self.assertGreaterEqual(execute.call_count, 2)
+        for call in execute.call_args_list:
+            self.assertEqual(call.args[0][0], "node")
 
     def test_overall_verdict_and_report(self):
         rows = [rr.result("a", "g", "A", rr.PASS), rr.result("b", "g", "B", rr.FAIL, "boom", ["cmd b"], "out", ["repro b"]),

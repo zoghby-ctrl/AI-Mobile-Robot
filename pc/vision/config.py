@@ -5,6 +5,7 @@ are deliberately NOT read: vision is independent of the drive.
 """
 from __future__ import annotations
 
+import math
 import os
 from typing import Mapping, Optional
 from urllib.parse import urlsplit, urlunsplit
@@ -28,7 +29,7 @@ def stale_after_from_env(env: Optional[Mapping[str, str]] = None) -> float:
         value = float(raw)
     except ValueError:
         raise ValueError(f"{ENV_STALE_AFTER} must be a number, got {raw!r}") from None
-    if value <= 0:
+    if not math.isfinite(value) or value <= 0:
         raise ValueError(f"{ENV_STALE_AFTER} must be > 0, got {value}")
     return value
 

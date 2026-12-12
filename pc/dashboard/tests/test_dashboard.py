@@ -29,6 +29,15 @@ def fake_sim(body, code=200):
 
 
 class Validate(unittest.TestCase):
+    def test_reject_inconsistent_or_out_of_range_telemetry(self):
+        moving = dict(GOOD, moving=True, heartbeat_ok=True, linear_mps=0.25, last_action="move")
+        self.assertIsNone(ds.validate_status(moving))
+        for patch in ({"linear_mps": 0.3}, {"angular_rps": 0.1}, {"moving": False},
+                      {"last_seq": -1}, {"linear_mps": 10**500}, {"simulated": False},
+                      {"last_action": "stop"}, {"heartbeat_ok": False}):
+            with self.subTest(patch=patch):
+                self.assertIsNotNone(ds.validate_status({**moving, **patch}))
+
     def test_good(self): self.assertIsNone(ds.validate_status(GOOD))
     def test_missing(self):
         d = dict(GOOD); del d["emotion"]; self.assertIn("emotion", ds.validate_status(d))

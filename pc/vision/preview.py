@@ -9,6 +9,7 @@ This program only reads frames and prints. It sends nothing to the robot.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -136,7 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", choices=("synthetic", "clip", "webcam", "url"), default="synthetic",
                    help="frame source; clip/webcam/url must be chosen explicitly")
     p.add_argument("--scenario", choices=SyntheticSource.SCENARIOS, default="ok",
-                   help="synthetic only: ok | stale (hangs after --freeze-after) | missing")
+                   help="synthetic only: ok, stale, recovery (freeze then resume) or missing")
     p.add_argument("--freeze-after", type=float, default=3.0, metavar="SEC")
     p.add_argument("--size", type=_parse_size, default=(160, 120), metavar="WxH")
     p.add_argument("--fps", type=float, default=15.0, help="synthetic frame rate")
@@ -158,7 +159,9 @@ def build_parser() -> argparse.ArgumentParser:
 def build_source(args: argparse.Namespace) -> FrameSource:
     if args.source == "synthetic":
         w, h = args.size
-        return SyntheticSource(w, h, args.fps, args.scenario, args.freeze_after)
+        # Leave at least one reporting interval after crossing the stale threshold.
+        return SyntheticSource(w, h, args.fps, args.scenario, args.freeze_after,
+                               args.stale_after + 2 * args.print_every)
     if args.source == "clip":
         if not args.clip:
             raise SystemExit("--source clip needs --clip PATH")
@@ -175,13 +178,16 @@ def main(argv: Optional[List[str]] = None, *,
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        stale_after = args.stale_after or config.stale_after_from_env()
+        if args.stale_after is None:
+            args.stale_after = config.stale_after_from_env()
+        stale_after = args.stale_after
+        if not all(map(math.isfinite, (stale_after, args.print_every, args.duration))):
+            parser.error("timing values must be finite")
+        if stale_after <= 0 or args.print_every <= 0 or args.duration < 0:
+            parser.error("--stale-after and --print-every must be > 0, --duration >= 0")
+        source = build_source(args)
     except ValueError as exc:
         parser.error(str(exc))
-    if stale_after <= 0 or args.print_every <= 0 or args.duration < 0:
-        parser.error("--stale-after and --print-every must be > 0, --duration >= 0")
-
-    source = build_source(args)
     monitor = FrameMonitor(source.name, started_at=clock(), stale_after_s=stale_after)
     display = None
     if args.window:

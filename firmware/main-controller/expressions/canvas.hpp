@@ -22,6 +22,7 @@
 
 #pragma once
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -151,8 +152,8 @@ public:
         auto toRad = [&](float d){ return d * pi / 180.0f; };
         for (float d = deg_start; d <= deg_end; d += step_deg) {
             float rad = toRad(d);
-            int px = cx + static_cast<int>(r * std::sin(rad) + 0.5f);
-            int py = cy - static_cast<int>(r * std::cos(rad) + 0.5f);
+            int px = cx + static_cast<int>(std::lround(r * std::sin(rad)));
+            int py = cy - static_cast<int>(std::lround(r * std::cos(rad)));
             setPixel(px, py, v);
         }
     }
@@ -176,6 +177,7 @@ public:
             }
             f << '\n';
         }
+        f.close();
         return f.good();
     }
 
@@ -189,6 +191,7 @@ public:
         f << "P4\n" << W << " " << H << "\n";
         f.write(reinterpret_cast<const char*>(buf.data()),
                 static_cast<std::streamsize>(TOTAL_BYTES));
+        f.close();
         return f.good();
     }
 

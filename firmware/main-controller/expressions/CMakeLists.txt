@@ -17,18 +17,18 @@ target_include_directories(expr_preview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Portable warning flags
 if(MSVC)
-    target_compile_options(expr_preview PRIVATE /W4 /WX)
+    target_compile_options(expr_preview PRIVATE /W4 /WX /utf-8)
 else()
     target_compile_options(expr_preview PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# std::filesystem needs explicit linking on some GCC/Clang versions
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
-    target_link_libraries(expr_preview PRIVATE stdc++fs m)
+# Modern standard libraries include filesystem. libc++ has no stdc++fs.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+    target_link_libraries(expr_preview PRIVATE stdc++fs)
 endif()
 
 # ---------------------------------------------------------------------------
-# CTest smoke test: run the preview and check the output directory exists
+# The preview validates the contact sheet and fails on incomplete exports.
 # ---------------------------------------------------------------------------
 enable_testing()
 
@@ -36,6 +36,4 @@ add_test(NAME preview_runs
     COMMAND expr_preview --out "${CMAKE_BINARY_DIR}/test_out"
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}")
 
-set_tests_properties(preview_runs PROPERTIES
-    PASS_REGULAR_EXPRESSION "Total frames written"
-    TIMEOUT 30)
+set_tests_properties(preview_runs PROPERTIES TIMEOUT 30)

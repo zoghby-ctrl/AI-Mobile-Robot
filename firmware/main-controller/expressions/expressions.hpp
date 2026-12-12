@@ -29,6 +29,7 @@
 #include "canvas.hpp"
 #include <cmath>
 #include <functional>
+#include <utility>
 
 namespace expr {
 
@@ -253,7 +254,7 @@ private:
         switch (e) {
             case Expression::HAPPY:
                 // half-circle (top closed) – looks like ^_^
-                c.arc(cx, cy, EYE_R, 180.0f, 360.0f, true, 4.0f);
+                c.arc(cx, cy, EYE_R, 270.0f, 450.0f, true, 4.0f);
                 break;
 
             case Expression::ALERT:

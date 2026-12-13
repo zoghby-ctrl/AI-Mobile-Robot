@@ -16,11 +16,9 @@ REQUIRED = (
 )
 
 
-def check(root, port):
+def checkout_error(root):
     if sys.version_info < (3, 11):
         return "Install Python 3.11 or later and run this check again."
-    if not 1 <= port <= 65535:
-        return "Choose a --port between 1 and 65535."
     for name in REQUIRED:
         try:
             with (root / name).open("rb") as asset:
@@ -29,6 +27,15 @@ def check(root, port):
         except OSError:
             pass
         return f"Restore missing, unreadable or empty file {name} in {root}."
+    entry = root / REQUIRED[0]
+    try:
+        compile(entry.read_bytes(), str(entry), "exec")
+    except (SyntaxError, OSError) as error:
+        return f"Repair {entry} before launching ({error})."
+    return None
+
+
+def port_error(port):
     with socket.socket() as probe:
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -36,9 +43,37 @@ def check(root, port):
             probe.bind(("127.0.0.1", port))
             probe.listen(1)
         except OSError as error:
-            alt = 8010 if port != 8010 else 8011
-            return f"Cannot use 127.0.0.1:{port} ({error}). Retry with --port {alt}."
+            return str(error)
     return None
+
+
+def check(root, port):
+    if not 1 <= port <= 65535:
+        return "Choose a --port between 1 and 65535."
+    problem = checkout_error(root)
+    if problem:
+        return problem
+    error = port_error(port)
+    if error:
+        for offset in range(1, 21):
+            alternate = (port - 1 + offset) % 65535 + 1
+            if not port_error(alternate):
+                return (f"Cannot use 127.0.0.1:{port} ({error}). Retry with --port {alternate}.\n"
+                        + launch_instructions(root, alternate))
+        return f"Cannot use 127.0.0.1:{port} ({error}). Retry with a different --port."
+    return None
+
+
+def launch_instructions(root, port):
+    lines = ["The port is available now and may be taken before launch."]
+    if Path.cwd().resolve() != root:
+        if sys.platform == "win32":
+            lines.append("Set-Location -LiteralPath '" + str(root).replace("'", "''") + "'")
+        else:
+            lines.append("cd " + shlex.quote(str(root)))
+    launcher = "python" if sys.platform == "win32" else "python3"
+    lines.append(f"{launcher} -m pc.demo --open --port {port}")
+    return "\n".join(lines)
 
 
 def main(argv=None):
@@ -49,11 +84,7 @@ def main(argv=None):
     if error:
         print(error, file=sys.stderr)
         return 1
-    print("Ready. The port is available now and may be taken before launch.")
-    if Path.cwd().resolve() != ROOT:
-        print("cd " + shlex.quote(str(ROOT)))
-    launcher = "python" if sys.platform == "win32" else "python3"
-    print(f"{launcher} -m pc.demo --open --port {args.port}")
+    print("Ready.", launch_instructions(ROOT, args.port))
     return 0
 
 

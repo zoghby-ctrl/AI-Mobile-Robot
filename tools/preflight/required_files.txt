@@ -1,6 +1,0 @@
-# Extra files the browser rehearsal needs, one path per line, relative to the
-# repository root. Lines starting with # are ignored. The entry point
-# (pc/demo/__main__.py or pc/demo.py) and any non-empty asset folder inside
-# pc/demo (static/, assets/, web/, www/, templates/) are checked automatically.
-# Example:
-# pc/demo/static/index.html

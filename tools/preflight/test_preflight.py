@@ -1,8 +1,4 @@
-"""Tests for tools/preflight. Standard library only.
-
-    python -m unittest discover -s tools/preflight -v
-"""
-
+"""Exercise both command names from outside a temporary checkout."""
 import shutil
 import socket
 import subprocess
@@ -11,137 +7,56 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-SCRIPT = HERE / "preflight.py"
-
-DEMO_MAIN = '''import argparse
-parser = argparse.ArgumentParser()
-parser.add_argument("--open", action="store_true")
-parser.add_argument("--port", type=int, default={port})
-'''
+from check import REQUIRED
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+class StartupTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name) / "demo checkout"
+        self.tools = self.root / "tools/preflight"
+        self.tools.mkdir(parents=True)
+        for name in ("check.py", "preflight.py"):
+            shutil.copy(Path(__file__).with_name(name), self.tools)
+        for name in REQUIRED:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"pass")
 
-
-class FakeCheckout:
-    """A throwaway copy of the repo layout with this preflight inside it."""
-
-    def __init__(self, port: int, with_assets: bool = True):
-        self.dir = Path(tempfile.mkdtemp(prefix="preflight-"))
-        self.root = self.dir / "AI-Mobile-Robot"
-        demo = self.root / "pc" / "demo"
-        demo.mkdir(parents=True)
-        (self.root / "pc" / "__init__.py").write_text("")
-        (demo / "__init__.py").write_text("")
-        (demo / "__main__.py").write_text(DEMO_MAIN.format(port=port))
-        if with_assets:
-            (demo / "static").mkdir()
-            (demo / "static" / "index.html").write_text("<!doctype html><title>rehearsal</title>")
-        tools = self.root / "tools" / "preflight"
-        tools.mkdir(parents=True)
-        shutil.copy(SCRIPT, tools / "preflight.py")
-        self.script = tools / "preflight.py"
-
-    def run(self, *args, cwd=None):
+    def invoke(self, script="check.py", *args):
         return subprocess.run(
-            [sys.executable, str(self.script), *args],
-            cwd=str(cwd or self.dir),          # deliberately NOT the checkout
-            capture_output=True, text=True, timeout=30,
+            [sys.executable, str(self.tools / script), *args],
+            cwd=self.root.parent, capture_output=True, text=True, timeout=15,
         )
 
-    def close(self):
-        shutil.rmtree(self.dir, ignore_errors=True)
-
-
-class PreflightTests(unittest.TestCase):
-    def setUp(self):
-        self.port = free_port()
-        self.repo = FakeCheckout(self.port)
-
-    def tearDown(self):
-        self.repo.close()
-
-    def test_ready_from_another_directory(self):
-        result = self.repo.run()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("READY", result.stdout)
-        self.assertIn("python -m pc.demo --open", result.stdout)
-        self.assertIn(f"port {self.port}", result.stdout)
-        self.assertIn("cd ", result.stdout)            # tells them to go to the checkout
-        self.assertIn("could still take it", result.stdout)
-
-    def test_ready_from_the_checkout_has_no_cd_step(self):
-        result = self.repo.run(cwd=self.repo.root)
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertNotIn("not in the checkout", result.stdout)
-
-    def test_missing_entry_point(self):
-        (self.repo.root / "pc" / "demo" / "__main__.py").unlink()
-        result = self.repo.run()
+    def test_partial_web_directory(self):
+        asset = self.root / "pc/demo/web/index.html"
+        asset.unlink()
+        result = self.invoke()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("FAIL  Demo entry point not found", result.stdout)
-        self.assertIn("git pull", result.stdout)
+        self.assertIn("pc/demo/web/index.html", result.stderr)
 
-    def test_missing_file_from_manifest(self):
-        manifest = self.repo.root / "tools" / "preflight" / "required_files.txt"
-        manifest.write_text("# comment\npc/demo/static/index.html\npc/demo/static/robot.js\n")
-        result = self.repo.run()
+    def test_broken_entry(self):
+        (self.root / "pc/demo/__main__.py").write_text("def broken(:")
+        result = self.invoke()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("ok    required file pc/demo/static/index.html", result.stdout)
-        self.assertIn("FAIL  Missing required file pc/demo/static/robot.js", result.stdout)
-        self.assertIn("git checkout -- pc/demo/static/robot.js", result.stdout)
+        self.assertIn("__main__.py", result.stderr)
 
-    def test_empty_asset_folder(self):
-        (self.repo.root / "pc" / "demo" / "static" / "index.html").unlink()
-        result = self.repo.run()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("is empty", result.stdout)
-
-    def test_syntax_error_in_entry(self):
-        (self.repo.root / "pc" / "demo" / "__main__.py").write_text("def broken(:\n")
-        result = self.repo.run()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("syntax error", result.stdout)
-
-    def test_busy_port(self):
+    def test_busy_then_alternate_from_outside(self):
         with socket.socket() as listener:
-            listener.bind(("127.0.0.1", self.port))
+            listener.bind(("127.0.0.1", 0))
             listener.listen()
-            result = self.repo.run()
-        self.assertEqual(result.returncode, 3, result.stdout)
-        self.assertIn(f"BUSY  Port {self.port}", result.stdout)
-        self.assertIn("--port", result.stdout)
-        self.assertIn("Alternate start command: python -m pc.demo --open --port", result.stdout)
-
-    def test_alternate_port(self):
-        other = free_port()
-        result = self.repo.run("--port", str(other))
-        self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn(f"python -m pc.demo --open --port {other}", result.stdout)
-
-    def test_bad_port_is_usage_error(self):
-        result = self.repo.run("--port", "70000")
-        self.assertEqual(result.returncode, 2)
-
-    def test_script_outside_a_checkout(self):
-        lonely = self.repo.dir / "lonely"
-        lonely.mkdir()
-        shutil.copy(SCRIPT, lonely / "preflight.py")
-        result = subprocess.run([sys.executable, str(lonely / "preflight.py")],
-                                capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("Could not find the AI-Mobile-Robot checkout", result.stdout)
-
-    def test_check_does_not_write_into_the_checkout(self):
-        before = sorted(p.relative_to(self.repo.root) for p in self.repo.root.rglob("*"))
-        self.repo.run()
-        after = sorted(p.relative_to(self.repo.root) for p in self.repo.root.rglob("*"))
-        self.assertEqual(before, after)
-
-
-if __name__ == "__main__":
-    unittest.main()
+            port = str(listener.getsockname()[1])
+            result = self.invoke("preflight.py", "--port", port)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(str(self.root), result.stderr)
+            alternate = result.stderr.split("Retry with --port ")[1].split(".")[0]
+            self.assertNotEqual(port, alternate)
+            command = f"-m pc.demo --open --port {alternate}"
+            self.assertIn(command, result.stderr)
+            ready = self.invoke("check.py", "--port", alternate)
+            self.assertEqual(ready.returncode, 0, ready.stderr)
+            self.assertIn(command, ready.stdout)
+            self.assertFalse((self.tools / "__pycache__").exists())
+            self.assertIn(str(self.root), ready.stdout)

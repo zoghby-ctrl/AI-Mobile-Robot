@@ -16,11 +16,11 @@ Check E maps the [v1 fixtures](../../../protocols/fixtures/scenarios.json) to a 
 
 | Input | Expected output |
 | --- | --- |
-| Startup, then a turn followed by an older STOP | Both commanded and recorded speeds zero at startup and after STOP |
+| Startup, then a turn followed by an older STOP | Startup and STOP each write one zero output. Both commanded speeds are zero. The stop reasons are Startup and ExplicitStop, respectively. |
 | STOP with sequence 99, heartbeat, duplicate 4 and fresh 5 | 4 rejected, 5 accepted. STOP left the previous sequence unchanged |
 | 1,000 ms turn already aged 800 ms | Angular speed 0.4 rad/s at 199 ms, zero at 200 ms |
 | 2,000 ms move with no further heartbeat | Moving at 999 ms, zero at 1,000 ms |
-| Heartbeat restored | Still stopped until a new move arrives |
+| Heartbeat restored | Still stopped immediately after the heartbeat and after the next update, until a new move arrives |
 
 The executable prints expected, commanded and observed speeds, then `V1 STOP PARITY PASSED` and `ALL CHECKS PASSED` on success.
 

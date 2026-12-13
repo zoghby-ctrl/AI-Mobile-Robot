@@ -176,12 +176,20 @@ void stopParityCheck() {
     const int previousFailures = g_failures;
     ParityTrial stop;
     stop.expect("startup telemetry", 0, 0);
+    check(stop.motor.history.size() == 1 &&
+              stop.drive.state() == DriveState::Stopped &&
+              stop.drive.lastStopReason() == StopReason::Startup,
+          "startup writes one zero output and reports Startup");
     stop.drive.onHeartbeat();
     stop.drive.onCommand({CommandType::Turn, 4, 1000, 0, -0.8});
     stop.expect("valid turn", 0, -0.8);
+    const auto beforeStop = stop.motor.history.size();
     stop.drive.onCommand({CommandType::Stop, 0, 0, 0, 0});
     stop.expect("stale low-seq stop while moving", 0, 0);
-    check(stop.drive.lastStopReason() == StopReason::ExplicitStop, "STOP applied");
+    check(stop.motor.history.size() == beforeStop + 1 &&
+              stop.drive.state() == DriveState::Stopped &&
+              stop.drive.lastStopReason() == StopReason::ExplicitStop,
+          "STOP immediately writes a new zero output and reports ExplicitStop");
     stop.advance(1000);
     stop.drive.onCommand({CommandType::Stop, 99, 0, 0, 0});
     stop.drive.onHeartbeat();
@@ -209,6 +217,7 @@ void stopParityCheck() {
     check(link.drive.lastStopReason() == StopReason::HeartbeatLost, "heartbeat expired");
     link.advance(1);
     link.drive.onHeartbeat();
+    link.expect("heartbeat alone leaves output stopped", 0, 0);
     link.advance(1);
     link.expect("no latent movement", 0, 0);
     link.drive.onCommand({CommandType::Move, 2, 1000, 0.1, 0});

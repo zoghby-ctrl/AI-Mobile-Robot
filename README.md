@@ -4,7 +4,7 @@ An interactive mobile robot built at Egyptian Chinese University. Type in Egypti
 
 [Run the demo](#run-the-demo) · [Engineer handoff](START-HERE.md) · [Release checks](docs/software-release/qa-verification-record.md) · [Six face expressions](docs/software-release/expressions.svg)
 
-![Robot Lab showing the blue and white four-wheel robot, live simulator status and Egyptian Arabic conversation controls](docs/software-release/robot-lab.png)
+![Robot Lab showing the white robot with orange grille and side rails, a black chassis, live simulator status and Egyptian Arabic controls](docs/software-release/robot-lab.png)
 
 ## Run the demo
 

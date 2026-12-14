@@ -15,16 +15,14 @@ from mathutils.bvhtree import BVHTree
 
 
 OUT = Path(__file__).resolve().parents[2] / "pc/demo/web"
-# The same material slots are used by the WebGL studio and fallback renderer.
+# Keep slot numbers aligned with the palette in pc/demo/web/studio.mjs.
 FINISHES = {
-    "Warm porcelain": 0, "ivory": 0, "Deep lagoon": 1, "Carbon blue": 2,
+    "White": 0, "ivory": 0, "Orange": 1, "Black": 2,
     "acrylic": 3, "wire": 3, "rubber": 4, "sidewall": 4,
-    "steel": 5, "brass": 6, "yellow": 6, "flex": 6,
-    "glass": 7, "lens": 8, "boardblue": 9, "MD-35": 9,
+    "steel": 5, "brass": 6, "Orange hubs": 6, "flex": 6,
+    "glass": 7, "lens": 8, "Sensor black": 9, "MD-35": 9,
     "Speaker": 10, "pixels": 11,
 }
-COLORS = ("e2e7f0", "335cf1", "2d3851", "202838", "1d2230", "aebbd0",
-          "ffaf31", "091124", "1f709f", "33478e", "111727", "73fff1")
 
 
 def group(obj):

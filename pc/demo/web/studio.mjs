@@ -63,11 +63,12 @@ flat in int material;
 flat in int joint;
 out vec4 color;
 uniform vec4 displayPose;  // eyelid height, smile, speech, gaze
+// sRGB material slots from the Blender assembly, in FINISHES order.
 const vec3 palette[11] = vec3[11](
-  vec3(.91,.938,.985), vec3(.20,.36,.99), vec3(.155,.207,.313),
-  vec3(.14,.18,.26), vec3(.117,.135,.178), vec3(.62,.68,.77),
-  vec3(1.,.655,.152), vec3(.017,.032,.066), vec3(.045,.30,.50),
-  vec3(.15,.24,.52), vec3(.07,.09,.143)
+  vec3(246,246,244), vec3(255,96,14), vec3(22,24,28),
+  vec3(32,35,41), vec3(23,24,27), vec3(188,192,198),
+  vec3(255,101,14), vec3(8,11,14), vec3(57,62,70),
+  vec3(36,38,43), vec3(17,18,21)
 );
 float spec(vec3 n, vec3 light, float gloss) {
   return pow(max(0.,dot(n,normalize(normalize(light)+vec3(0.,0.,1.)))), gloss);
@@ -84,8 +85,8 @@ vec3 screen() {
   float mouth = max(abs(uv.y + 6.65 - .07*uv.x*uv.x)-1.0-displayPose.z, abs(uv.x)-6.);
   float d = min(eye,mouth);
   float glow = exp(-.68*max(d,0.));
-  vec3 glass = vec3(.018,.054,.104) + .03*(uv.y+14.)/28.;
-  return glass + vec3(.06,.66,.68)*glow + vec3(.64,.4,.43)*(1.-smoothstep(-.35,.45,d));
+  vec3 glass = vec3(.01,.018,.028) + .025*(uv.y+14.)/28.;
+  return glass + vec3(.10,.61,.34)*glow + vec3(.60,.42,.47)*(1.-smoothstep(-.35,.45,d));
 }
 void main() {
   if (joint == 6) {
@@ -96,16 +97,18 @@ void main() {
   if (n.z < 0.) n = -n;
   vec3 key = normalize(vec3(-.54,.82,.69));
   vec3 fill = normalize(vec3(.95,.55,.2));
-  float light = .58 + .34*max(0.,dot(n,key)) + .20*max(0.,dot(n,fill)) + .10*n.y;
+  float light = .63 + .34*max(0.,dot(n,key)) + .19*max(0.,dot(n,fill)) + .10*n.y;
   float shade = .45 + .55 * smoothstep(.01,.78,ao);
   float rim = pow(max(0.,1.-n.z), 3.);
-  vec3 tint = mix(vec3(.73,.82,1.),vec3(1.,1.,1.),clamp(.5+.55*n.y,0.,1.));
-  vec3 base = palette[material];
-  if (material == 0) light = min(light, .98);
-  float shine = material == 4 ? .22 : material == 5 ? 1.25 : material == 0 ? .28 : .60;
-  float gleam = .28*spec(n,key,46.) + .44*spec(n,vec3(1.,.85,-.5),26.)
+  vec3 tint = mix(vec3(.84,.87,.94),vec3(1.,.99,.97),clamp(.5+.55*n.y,0.,1.));
+  vec3 base = palette[material] / 255.;
+  if (material == 0) light = min(light, .96);
+  // Keep the orange grille and hubs saturated when turned away from the key.
+  if (material == 1 || material == 6) light = mix(light, 1., .68);
+  float shine = material == 4 ? .22 : material == 5 ? 1.25 : material == 0 ? .27 : .52;
+  float gleam = .20*spec(n,vec3(.5,.35,1.),22.) + .28*spec(n,key,46.) + .44*spec(n,vec3(1.,.85,-.5),26.)
                 + .24*spec(n,vec3(-1.,.05,-.32),65.);
-  vec3 lit = base * tint * light + shine * (gleam + .30*rim) * vec3(.86,.93,1.);
+  vec3 lit = base * tint * light + shine * (gleam + .32*rim) * vec3(1.,.97,.94);
   if (material == 5) lit += (.14 + .14*sin(12.*n.y))*vec3(.85,.9,1.);
   if (material == 8) lit += .72*spec(n,vec3(-.1,.2,1.),12.);
   color = vec4(lit * shade + .018,1.);
@@ -298,10 +301,19 @@ export class Studio {
       ctx.beginPath();
       ctx.arc(0, 0, radius, 0, Math.PI * 2);
       ctx.lineWidth = .85 / scale;
-      ctx.strokeStyle = "rgba(75,101,168," + alpha + ")";
+      ctx.strokeStyle = "rgba(102,86,73," + alpha + ")";
       ctx.stroke();
     }
     ctx.rotate(yaw);
+    // Six orange index marks around the turntable.
+    ctx.lineWidth = 1.8 / scale;
+    ctx.strokeStyle = "rgba(255,96,14,.68)";
+    for (let i = 0; i < 6; i++) {
+      const start = i * Math.PI / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 152, start, start + .24);
+      ctx.stroke();
+    }
     ctx.scale(1, -1);
     ctx.translate(0, 5);
     function shadow(x, y, rx, ry, opacity) {
@@ -309,8 +321,8 @@ export class Studio {
       ctx.translate(x, y);
       ctx.scale(rx, ry);
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      grad.addColorStop(0, "rgba(19,30,54," + opacity + ")");
-      grad.addColorStop(1, "rgba(35,45,85,0)");
+      grad.addColorStop(0, "rgba(30,26,23," + opacity + ")");
+      grad.addColorStop(1, "rgba(45,39,37,0)");
       ctx.fillStyle = grad;
       ctx.fillRect(-1, -1, 2, 2);
       ctx.restore();

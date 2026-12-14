@@ -1,6 +1,6 @@
 # Robot Lab model assets
 
-The browser loads the local mesh and renders the December square-speaker assembly in WebGL 2. The blue and white finish and illuminated pixels are preview colors. The [workshop print notes](../../mechanical/README.md) describe physical parts. Use the STL files for fabrication.
+The browser loads the local mesh and renders the December square-speaker assembly in WebGL 2. The white shell, orange grille and rails, and black bezel and mounts follow the [print color plan](../../mechanical/3D-Print-Set/PRINT-COLORS-AND-NOTES.txt). The OLED supplies the green light. Use the [STL files](../../mechanical/README.md) for fabrication.
 
 ## Rebuild from the CAD source
 
@@ -12,7 +12,9 @@ blender --background --factory-startup --disable-autoexec mechanical/cad/Robot-a
 python -m unittest discover -s pc/demo
 ```
 
-The exporter uses the part names to assign joints and material slots. It evaluates the actual geometry, smooths shallow facets and samples 28 rays per vertex for ambient occlusion. Inspect the shoulders, wheels and face after renaming parts.
+The exporter assigns joints by part name and finish slots by Blender material name. It evaluates the geometry, smooths shallow facets and samples 28 rays per vertex for ambient occlusion. Inspect the shoulders, wheels and face after renaming parts.
+
+The poster uses the Blender materials directly. If you change a finish, update the matching sRGB slot in the [WebGL palette](../../pc/demo/web/studio.mjs) as well.
 
 The gzip stream holds little-endian `ECU1`, two 32-bit counts (vertices and indices), a 12-byte record per vertex and 32-bit triangle indices. Each record contains three signed 16-bit coordinates at 64 units/mm, three signed normalized 8-bit normals, then occlusion, finish and joint bytes. The browser applies transforms about the CAD axes. No rendering input is sent back to the controller.
 

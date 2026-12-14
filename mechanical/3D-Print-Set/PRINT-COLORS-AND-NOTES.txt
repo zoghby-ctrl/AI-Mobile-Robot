@@ -2,6 +2,12 @@ Robot production print set
 
 Use the quantities in PRINT-ORDER.csv. This package contains only the production set for one robot. It does not include the MG90S fit sample or optional alternate mounts.
 
-Suggested filament for every STL: matte dark charcoal or black. The green eyes are provided by a green-emitting OLED display panel. The face bezel stays dark to frame the display.
+Choose PLA+ by part number. The STL files do not store the filament color.
+
+White    P05, P06, both P10 arms and P12
+Orange   Both P02 rails, P03B, P08 and P09
+Black    P01, P03A, P03C, P04, P07, P11 and P13 through P18
+
+The OLED panel supplies the green eyes. The removable P13 bezel is black.
 
 Keep all STL dimensions in millimetres when importing into the slicer.

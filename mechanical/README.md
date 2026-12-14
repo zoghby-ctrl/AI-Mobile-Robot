@@ -9,7 +9,9 @@ Use [PRINT-ORDER.csv](3D-Print-Set/PRINT-ORDER.csv) with the [22 STL files](3D-P
 | P17 short board rail | 4 |
 | P18 board spacer | 24 |
 
-The sample slice data totals **556.22 g** and **49 h 01 min 46 s** after multiplying by quantity. Re-slice with the actual printer, material, supports and plate layout before quoting. The [finish notes](3D-Print-Set/PRINT-COLORS-AND-NOTES.txt) suggest dark charcoal or black. The OLED panel supplies the eye colour.
+The sample slice data totals **556.22 g** and **49 h 01 min 46 s** after multiplying by quantity. Re-slice with the actual printer, material, supports and plate layout before quoting.
+
+The [finish notes](3D-Print-Set/PRINT-COLORS-AND-NOTES.txt) group the parts by filament. The shell and arms are white. The speaker grille, sensor fork, side rails and rear power cover are orange. The bezel and structural parts are black. The OLED panel supplies the eye colour.
 
 ## Resolve before printing
 

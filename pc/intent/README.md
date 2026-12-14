@@ -1,10 +1,10 @@
-# Intent decision table (issue #50)
+# Intent decision table
 
-Typed text and voice transcripts use the same `classify` function. The source of truth is `tests/test_regressions.py`.
+The local demo sends typed text and transcripts to [classify](parser.py). The hosted build exports the same command phrases into its browser catalog. See [Arabic regression examples](tests/test_regressions.py) and [bilingual prompt checks](../demo/test_voice_demo.py).
 
 ## Rules
 
-- Only a whole supported phrase runs. It may include `يا روبوت`, `يا وحش`, `لو سمحت` or `من فضلك`.
+- Only a whole supported phrase runs. It may include `يا روبوت`, `يا وحش`, `لو سمحت`, `من فضلك` or `please`.
 - A supported command written with quote marks asks for clarification.
 - Two commands joined by `وبعدين` ask for clarification, **including when one is STOP**. Use the demo's Stop button or say `قف` alone.
 - Questions and ordinary talk send no command.
@@ -13,7 +13,10 @@ Typed text and voice transcripts use the same `classify` function. The source of
 
 | Input | action | args |
 | --- | --- | --- |
-| `قف` | `stop` | `{}` |
+| `Stop` · `قف` | `stop` | `{}` |
+| `Move your hand` · `حرك يدك` | `gesture` | `{"gesture":"wave"}` |
+| `Say hello` · `سلم علينا` | `gesture` | `{"gesture":"greeting"}` |
+| `Smile`, `Think`, `Look confused`, `Be alert`, `Look sad`, `Reset your face` | `set_emotion` | `emotion` is happy, thinking, confused, alert, sad or idle, respectively |
 | `اقف` | `stop` | `{}` |
 | `وقّف` | `stop` | `{}` |
 | `قِف` | `stop` | `{}` |

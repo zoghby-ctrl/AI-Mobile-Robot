@@ -4,22 +4,26 @@ The laptop runs two separate applications. Robot Lab is the presentation and sim
 
 ```text
 Browser ── localhost:8008 ── pc.demo ─┬─ intent ── built-in or localhost:8765 simulator
-   │                                 └─ chat ──── offline facts or local Ollama
+   │                                 └─ chat ──── prepared answers or local Ollama
    └─ optional Web Serial ─────────────────────── ESP32-WROOM OLED
 
 pc.robot_voice ── USB serial ── ESP32-WROOM microphone and OLED
-   └─ Whisper → facts or language model → Piper → Windows playback
+   └─ Whisper → project answers or optional chat → Kokoro or Windows speech
 
 ESP32-CAM ── local Wi-Fi ── camera viewer
 ```
 
 ## Browser rehearsal
 
-[Robot Lab](../pc/demo/README.md) serves its own HTML, fonts, [3D mesh and fallback render](../tools/model/README.md). The browser draws the robot and reads simulator status. Typed text goes through the [intent matcher](../pc/intent/README.md). A supported gesture, smile or stop becomes a named command. Ambiguous text asks for clarification. The [chat path](../pc/agent/README.md) provides captions and has no actuator interface.
+[Robot Lab](../pc/demo/README.md) serves its own HTML, fonts, [3D mesh and fallback render](../tools/model/README.md). The browser draws the robot and reads simulator status. Typed text goes through the [intent matcher](../pc/intent/README.md). A supported gesture, expression or stop becomes a named command. Ambiguous text asks for clarification. The [chat path](../pc/agent/README.md) provides captions and has no actuator interface.
 
 The [loopback simulator](../pc/simulator/README.md) speaks [protocol v1](../protocols/README.md). A worker attempts a heartbeat every 250 ms. The simulated watchdog stops motion after 1,000 ms without a heartbeat. Reconnection leaves the simulated wheels stopped. During a connection failure the browser hides stale status and avoids replaying commands. The [dashboard](../pc/dashboard/README.md) can watch the same standalone simulator.
 
-Browser dictation and read-aloud are optional and may contact the browser’s speech provider. Typed offline rehearsal uses no external service.
+Typed rehearsal works offline. The [Windows voice setup](../pc/robot_voice/README.md) adds local Whisper transcription, MiniLM matching for English questions and cached speech. When Whisper is missing, browser dictation asks for permission before using a browser provider. Read-aloud uses a local voice when available.
+
+## Hosted rehearsal
+
+The [hosted build](../pc/demo/site/README.md) packages the same 3D interface with a catalog of phrases, captions and prepared audio. Each tab maintains its own simulator. With the user's permission, the browser sends short microphone clips to a Cloudflare Worker for transcription. The hosted app has no USB or camera connection to the prototype.
 
 ## Physical interfaces
 

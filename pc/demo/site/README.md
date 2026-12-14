@@ -8,6 +8,10 @@ The browser detects a pause, then sends up to eight seconds of mono audio to the
 
 Each browser tab handles its own simulator and selects a prepared answer. The public version has no connection to the physical robot or its camera. It needs internet access. The [local version](../README.md) can use offline speech and semantic search for English questions.
 
+## Test without models
+
+From the repository root, run `python -m pc.demo.site.check` with Python 3.11+ and Node.js 24. It builds the public assets in a temporary directory with silent WAV fixtures, exercises bilingual prompts and link recovery, and tests the Worker with a fake transcription service. It leaves the deployable folder untouched.
+
 ## Build and deploy
 
 Run from the repository root. Set `ECU_VOICE_HOME` to the [local voice installation](../../robot_voice/README.md). The build uses that installation for Kokoro Heart. It reads 24 kHz WAV files named by the SHA-256 of each caption. It only publishes selected web assets and prepared clips.

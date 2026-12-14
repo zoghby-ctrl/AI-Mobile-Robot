@@ -10,7 +10,7 @@ From the repository root, run this with Python 3.11 or later.
 python -m pc.demo --open
 ```
 
-Leave the terminal running. The browser opens at `http://127.0.0.1:8008`. If the port is busy, add `--port 8010`. Use the built-in preview for this script. It includes offline captions and the link-loss control. Typed input is enough for every step. For the voice demo, use [Start-demo.cmd](../../Start-demo.cmd) after [voice setup](../../pc/robot_voice/README.md). Choose **AR** or **EN** and open **Presentation**. Choose **قدم المشروع** or **Present the project** for the introduction, then **Where is the AI?** for a description of the pretrained models. When using the microphone, review the transcript before sending. [Demo setup and optional voice and model modes](../../pc/demo/README.md)
+Leave the terminal running. The browser opens at `http://127.0.0.1:8008`. If the port is busy, add `--port 8010`. Use the built-in preview for this script. It includes offline captions and the link-loss control. Typed input is enough for every step. For the voice demo, use [Start-demo.cmd](../../Start-demo.cmd) after [voice setup](../../pc/robot_voice/README.md). Choose **AR** or **EN** and open **Presentation**. Choose **قدم المشروع** or **Present the project** for the introduction, then **Where is the AI?** for a description of the pretrained models. The small microphone lets you review a transcript. **Start talking** submits each turn automatically until you choose **End chat**. [Demo setup and optional voice and model modes](../../pc/demo/README.md)
 
 ## Two-minute script
 

@@ -203,10 +203,6 @@ class DemoHandler(BaseHTTPRequestHandler):
                 if type(timeout) is not bool:
                     raise ValueError("simulate_timeout must be true or false.")
                 result = self.demo.ask(text.strip(), simulate_timeout=timeout, history=read_history(data))
-                if result.get("kind") == "chat":
-                    from pc.robot_voice.knowledge import FACTS, ARABIC
-                    if result["text"] in (FACTS["camera"].answer, ARABIC["camera"][1]):
-                        result["topic"] = "camera"
                 if self.voice.playback:
                     result["speech_id"] = self.voice.remember(result["text"])
             elif self.path == "/api/stop":

@@ -4,6 +4,7 @@ from functools import partial
 
 from pc.agent import chat
 from pc.robot_voice import search
+from pc.robot_voice.knowledge import ARABIC, FACTS
 from pc.robot_voice.speech import language
 from pc.intent.parser import normalize_egyptian_arabic
 
@@ -71,4 +72,6 @@ class Chat:
         else:
             self.state = "unavailable"
             trace = "Displayed the offline caption when the local model was unavailable"
+        if result["text"] in (FACTS["camera"].answer, ARABIC["camera"][1]):
+            result["topic"] = "camera"
         return {**result, "trace": ["Selected conversation", trace]}

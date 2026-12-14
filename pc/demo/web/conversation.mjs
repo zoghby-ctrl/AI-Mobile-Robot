@@ -60,37 +60,29 @@ export class Conversation {
       if (this.voiced === 6) this.status("Hearing you… · سامعك");
     } else if (++this.silence >= 8 && this.voiced < 6) {
       this.voiced = 0;
-      if (this.frames.length > 16) this.frames.shift();
     }
     if (!this.voiced && this.frames.length > 16) this.frames.splice(0, this.frames.length - 16);
     if (this.frames.length >= 400 || (this.voiced >= 6 && this.silence >= 36)) {
       if (this.voiced < 6) { this.frames = []; return; }
-      this.ready = false;
-      this.track.enabled = false;
-      clearTimeout(this.timer);
       const pcm = new Int16Array(this.frames.length * 320);
       this.frames.forEach((frame, i) => pcm.set(frame, i * 320));
-      this.frames = [];
       this.submit(pcm);
     }
   }
 
-  prompt(phrase) {
+  async submit(input) {
     if (!this.ready) return;
     this.ready = false;
     this.track.enabled = false;
     this.frames = [];
     clearTimeout(this.timer);
-    this.submit(phrase);
-  }
-
-  async submit(pcm) {
     const signal = this.abort.signal;
     try {
       this.level(0);
-      this.status(typeof pcm === "string" ? "Preparing a reply…" : "Transcribing…");
+      this.status(typeof input === "string" ? "Preparing a reply…" : "Transcribing…");
       this.timer = setTimeout(() => this.stop("Speech timed out. Try again."), 45000);
-      const text = await this.onTurn(pcm, signal, () => clearTimeout(this.timer));
+      const text = await this.onTurn(input, signal, () => clearTimeout(this.timer));
+      clearTimeout(this.timer);
       if (signal.aborted) return;
       if (!text) this.status("I missed that. Try again…");
       this.timer = setTimeout(() => this.resume(), text ? 380 : 850);

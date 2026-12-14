@@ -2,7 +2,7 @@
 from pc.demo.voice import PROMPTS
 from pc.robot_voice.knowledge import ARABIC, FACTS, UNKNOWN, CLARIFY, AR_UNKNOWN, AR_CLARIFY, ACTION_PHRASES
 from pc.robot_voice.search import EXACT
-from pc.intent.parser import classify, _COMMAND_PHRASES
+from pc.intent.parser import classify, COMMAND_PHRASES
 
 EN = {key: fact.answer for key, fact in FACTS.items()}
 AR = {key: fact[1] for key, fact in ARABIC.items()}
@@ -38,7 +38,7 @@ PUBLIC_AR = dict(AR,
 
 def public_data():
     commands = {}
-    for phrase in sorted(_COMMAND_PHRASES):
+    for phrase in sorted(COMMAND_PHRASES):
         result = classify(phrase)
         if result["kind"] == "command":
             commands[phrase] = [result["action"], result["args"]]

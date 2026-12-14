@@ -34,8 +34,9 @@ jobs:
       - name: Verify laptop release
         run: |
           python tools/preflight/check.py
-          node --check pc/demo/web/demo.js
-          node --check pc/demo/web/studio.mjs
+          for file in pc/demo/web/*.{js,mjs} pc/demo/site/*.mjs; do
+            node --check "$file"
+          done
           python pc/qa/final_round/run_final_regression.py --strict
       - name: Save QA reports
         if: always()

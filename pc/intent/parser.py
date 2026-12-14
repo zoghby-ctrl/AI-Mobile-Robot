@@ -35,7 +35,7 @@ _FACE_PHRASES = {
     for emotion, (phrases, ar, en) in _EXPRESSIONS.items()
     for phrase in phrases
 }
-_COMMAND_PHRASES = _STOP_PHRASES | _WAVE_PHRASES | _GREET_PHRASES | _FACE_PHRASES.keys()
+COMMAND_PHRASES = _STOP_PHRASES | _WAVE_PHRASES | _GREET_PHRASES | _FACE_PHRASES.keys()
 _QUESTION_WORDS = {
     "ينفع", "ممكن", "هل", "ازاي", "ليه", "ايه", "امتي", "فين", "مين",
 }
@@ -95,14 +95,14 @@ def classify(text: str | None) -> dict[str, Any]:
     else:
         stop_phrase = phrase
     quoted_command = bool(_QUOTE_RE.search(raw)) and (
-        stop_phrase in _COMMAND_PHRASES or phrase in _COMMAND_PHRASES
+        stop_phrase in COMMAND_PHRASES or phrase in COMMAND_PHRASES
     )
     sequence = _SEQUENCE_WORD in phrase and any(
-        part in _COMMAND_PHRASES for part in phrase.split(_SEQUENCE_WORD)
+        part in COMMAND_PHRASES for part in phrase.split(_SEQUENCE_WORD)
     )
     # The conjunction و attaches to the second command in ordinary writing.
     first, conjunction, second = phrase.partition(" و")
-    joined_commands = conjunction and first in _COMMAND_PHRASES and second.strip() in _COMMAND_PHRASES
+    joined_commands = conjunction and first in COMMAND_PHRASES and second.strip() in COMMAND_PHRASES
     if quoted_command or sequence or joined_commands or phrase in _VAGUE_PHRASES:
         return _clarify()
 

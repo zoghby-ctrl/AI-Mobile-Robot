@@ -13,7 +13,7 @@ REQUIRED = (
     "pc/robot_voice/search.py", "pc/robot_voice/speech.py", "pc/robot_voice/prepare_voice.py",
     "pc/robot_voice/presentation.py",
     "pc/demo/robot.py", "pc/demo/session.py", "pc/intent/parser.py", "pc/agent/chat.py",
-    "pc/demo/web/index.html", "pc/demo/web/demo.css", "pc/demo/web/demo.js",
+    "pc/demo/web/index.html", "pc/demo/web/demo.css", "pc/demo/web/demo.js", "pc/demo/web/mark.svg",
     "pc/demo/web/face-link.mjs", "pc/demo/web/studio.mjs", "pc/demo/web/robot.mesh.gz",
     "pc/demo/web/robot.webp", "pc/demo/web/fonts/manrope.woff2",
     "pc/demo/web/fonts/plex-arabic.woff2", "pc/demo/web/fonts/plex-arabic-bold.woff2",

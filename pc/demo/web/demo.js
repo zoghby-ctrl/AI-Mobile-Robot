@@ -182,7 +182,7 @@ function renderPrompts() {
     b.dataset.phrase = b.title = phrase;
     b.disabled = busy || listening;
     b.append(icon(icons[group][i]), (en && shortLabels[group]?.[i]) || phrase);
-    b.addEventListener("click", () => session ? session.prompt(phrase) : ask(phrase, "example"));
+    b.addEventListener("click", () => session ? session.submit(phrase) : ask(phrase, "example"));
     promptBox.append(b);
   }
   renderConversationControls();
@@ -603,7 +603,7 @@ async function setupVoice() {
       readAloud.checked = true;
       voiceOption.hidden = false;
       document.querySelector("#no-voice").hidden = true;
-      setText("#read-aloud-label", "Read replies aloud · Local voices");
+      setText("#read-aloud-label", hosted ? "Read replies aloud · Recorded voices" : "Read replies aloud · Local voices");
     } else {
       updateVoices();
       speech?.addEventListener?.("voiceschanged", updateVoices);

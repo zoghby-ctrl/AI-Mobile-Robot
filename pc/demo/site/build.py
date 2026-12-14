@@ -37,7 +37,7 @@ def clip(lang, text):
     return path.read_bytes()
 
 
-def build():
+def build(out=OUT, *, get_clip=clip):
     data = public_data()
     files = {name: (WEB / name).read_bytes() for name in FILES}
     files["robot.mesh"] = gzip.decompress((WEB / "robot.mesh.gz").read_bytes())
@@ -45,23 +45,27 @@ def build():
     files["catalog.json"] = json.dumps(data, ensure_ascii=False).encode()
     html = (WEB / "index.html").read_text(encoding="utf-8")
     html = html.replace('<html lang="en">', '<html lang="en" data-hosted>')
-    html = re.sub(r"<h3>OLED display</h3>.*?<h3>Simulation</h3>", """<h3>Voice credits</h3>
+    html, replacements = re.subn(r"<h3>OLED display</h3>.*?<h3>Simulation</h3>", """<h3>Voice credits</h3>
           <p><a href="https://huggingface.co/Rabe3/kemetone" target="_blank" rel="noopener">KemeTone</a> · Egyptian Arabic.
           <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro Heart</a> · English.
           We prepared these robot replies using synthetic voices.</p>
           <h3>Simulation</h3>""", html, flags=re.S)
+    if replacements != 1 or "data-hosted" not in html:
+        raise ValueError("Check the hosted template against web/index.html")
     html = html.replace("Try an offline question", "Try a project question").replace("Laptop simulator", "Browser simulator")
     files["index.html"] = html.encode()
     files["_headers"] = (HERE / "_headers").read_bytes()
     for lang in ("en", "ar"):
         for key, caption in data[lang].items():
-            files[f"speech/{lang}-{key}.wav"] = clip(lang, caption)
-    if OUT.exists():
-        unexpected = {p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file()} - files.keys()
-        if unexpected or any(p.is_symlink() for p in OUT.rglob("*")):
+            files[f"speech/{lang}-{key}.wav"] = get_clip(lang, caption)
+    if out.is_symlink():
+        raise RuntimeError("Choose a regular directory for public assets")
+    if out.exists():
+        unexpected = {p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()} - files.keys()
+        if unexpected or any(p.is_symlink() for p in out.rglob("*")):
             raise RuntimeError(f"Unexpected public assets: {unexpected}")
     for name, content in files.items():
-        target = OUT / name
+        target = out / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
     print(f"Built {len(files)} public files, {sum(map(len,files.values())) / 1e6:.1f} MB.")

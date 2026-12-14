@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 import worker, { wav64 } from "./worker.mjs";
 
-const directory = new URL("../../../build/robot-public/", import.meta.url);
+const directory = process.env.ROBOT_TEST_SITE
+  ? pathToFileURL(process.env.ROBOT_TEST_SITE + "/")
+  : new URL("../../../build/robot-public/", import.meta.url);
 const files = name => readFile(new URL(name, directory));
 const data = JSON.parse(await files("catalog.json"));
 const originalFetch = globalThis.fetch;
@@ -11,8 +14,15 @@ globalThis.fetch = async path => {
   assert.equal(path, "/catalog.json");
   return Response.json(data);
 };
-const { request } = await import("./site.mjs");
+const { request } = await import(new URL("site.mjs", directory));
 globalThis.fetch = originalFetch;
+
+test("Public build uses the tab simulator, with no USB controls", async () => {
+  const html = (await files("index.html")).toString();
+  assert.match(html, /<html [^>]*data-hosted/);
+  assert.doesNotMatch(html, /id="oled-link"/);
+  assert.equal((await files("robot.mesh")).toString("ascii", 0, 4), "ECU1");
+});
 
 test("The hosted simulator maps every button and every exact English example", async () => {
   const expected = {
@@ -42,14 +52,30 @@ test("The hosted simulator maps every button and every exact English example", a
   }
 });
 
-test("Questions and mentions do not run actions. Simulation remains per tab", () => {
-  for (const text of ["ما تتحركش شمال","حرك يدك؟","“ابتسم”","don't smile","Stop?","smile and stop"]) {
+test("Questions and mentions do not run actions", () => {
+  for (const text of ["ما تتحركش شمال","حرك يدك؟","“ابتسم”","don't smile","Stop?","smile and stop","‹Stop›","`Smile`"]) {
     assert.notEqual(request("/api/ask",{text}).kind, "command");
   }
+});
+
+test("A lost heartbeat stops movement and reconnect never replays it", t => {
+  let now = 5000;
+  t.mock.method(Date, "now", () => now);
   assert.ok(request("/api/link-loss").accepted);
-  assert.equal(request("/api/status").moving,true);
+  now += 999;
+  assert.equal(request("/api/status").moving, true);
+  assert.equal(request("/api/reconnect").accepted, false);
+  now++;
+  const expired = request("/api/status");
+  assert.equal(expired.heartbeat_ok, false);
+  assert.equal(expired.linear_mps, 0);
+  assert.ok(request("/api/reconnect").accepted);
+  assert.equal(request("/api/status").moving, false);
+  assert.ok(request("/api/link-loss").accepted);
   assert.ok(request("/api/stop").accepted);
-  assert.equal(request("/api/status").moving,false);
+  assert.equal(request("/api/status").moving, false);
+  now += 1000;
+  assert.ok(request("/api/reconnect").accepted);
 });
 
 test("Whisper only gets bounded mono WAV clips with a valid origin", async () => {

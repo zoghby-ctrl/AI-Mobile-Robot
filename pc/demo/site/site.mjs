@@ -73,7 +73,7 @@ function respond(payload) {
   const short = key.replace(/^يا روبوت | يا روبوت$/gu, "").replace(/^(?:لو سمحت|من فضلك|please) | (?:لو سمحت|من فضلك|please)$/gu, "");
   const command = /^لا\s*[,،]\s*قف[!. ]*$/u.test(raw) ? "قف" : short;
   let topic, result;
-  if (Object.hasOwn(data.commands, command) && !/[?"'؟«»“”‘’]/u.test(raw)) {
+  if (Object.hasOwn(data.commands, command) && !/[?"'`؟«»‹›‘’‚“”„]/u.test(raw)) {
     const [action, args] = data.commands[command];
     if (action === "stop") halt();
     if (args.emotion) state.emotion = args.emotion;

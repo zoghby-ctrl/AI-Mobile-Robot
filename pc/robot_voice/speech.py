@@ -56,7 +56,7 @@ def _english_engine(assets: Path):
     return Kokoro.from_session(session, str(folder / "voices-v1.0.bin"))
 
 
-def _wav(pcm: bytes, rate: int) -> bytes:
+def pcm_to_wav(pcm: bytes, rate: int) -> bytes:
     wav = BytesIO()
     with wave.open(wav, "wb") as output:
         output.setparams((1, 2, rate, 0, "NONE", "not compressed"))
@@ -90,7 +90,7 @@ def synthesize_wav(text: str, assets: Path | None = None) -> bytes:
             )
             if not audio.size:
                 raise ValueError("Empty speech")
-            return _wav((audio.clip(-1, 1) * 32767).astype("<i2").tobytes(), rate)
+            return pcm_to_wav((audio.clip(-1, 1) * 32767).astype("<i2").tobytes(), rate)
         except Exception as error:
             # Optional native runtimes have their own error classes.
             print(
@@ -119,4 +119,4 @@ def _windows_voice(text: str) -> bytes:
     if result.returncode or not result.stdout:
         name = "Arabic (Egypt) Hoda" if arabic else "English (US) Zira"
         raise RuntimeError(f"Check the Windows speech pack for {name}.")
-    return _wav(result.stdout, 22050)
+    return pcm_to_wav(result.stdout, 22050)

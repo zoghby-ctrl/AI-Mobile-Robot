@@ -1,13 +1,15 @@
+import { Conversation } from "./conversation.mjs";
 import { FaceLink } from "./face-link.mjs";
+import { LocalAudio } from "./voice.mjs";
 import { Studio } from "./studio.mjs";
 
+const website = document.documentElement.hasAttribute("data-hosted") ? await import("./site.mjs") : null;
 const stage = document.querySelector("#stage");
 const studio = new Studio(stage);
 const app = document.querySelector("main");
 const panel = document.querySelector(".panel");
 const clear = document.querySelector("#clear-chat");
 const welcome = document.querySelector("#welcome");
-const more = document.querySelector("#more");
 const expand = document.querySelector("#expand");
 const transcript = document.querySelector("#transcript");
 const form = document.querySelector("#ask-form");
@@ -17,7 +19,52 @@ const speak = document.querySelector("#speak");
 const voiceHelp = document.querySelector("#voice-help");
 const readAloud = document.querySelector("#read-aloud");
 const voiceOption = document.querySelector("#read-aloud-option");
-const exampleButtons = Array.from(document.querySelectorAll("[data-phrase]"));
+let browserRecognition, session = null, hosted = false;
+const talk = document.querySelector("#talk");
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function conversationTurn(pcm, signal, received) {
+  const response = typeof pcm === "string" ? null : await fetch("/api/transcribe", {
+    method: "POST", signal, body: pcm.buffer,
+    headers: { "Content-Type": "application/octet-stream", "X-Speech-Language": "auto", "X-Prompt-Group": group },
+  });
+  const result = response ? await response.json() : {text: pcm};
+  received();
+  if (response && !response.ok) throw new Error(result.error || "Speech unavailable.");
+  if (signal.aborted || !result.text?.trim()) return "";
+  listening = false;
+  await ask(result.text, "conversation");
+  while (!signal.aborted && activeReplay) await delay(80);
+  return result.text;
+}
+
+talk.addEventListener("click", () => {
+  if (session) return session.stop();
+  if (hosted && !window.confirm("Hands-free mode sends each utterance to Cloudflare for transcription and automatically submits it to the simulator. Choose End chat to stop. Continue?")) return;
+  audio.unlock();
+  cancelReply();
+  readAloud.checked = true;
+  talk.setAttribute("aria-pressed", "true");
+  setText("#talk span", "End chat");
+  session = new Conversation(conversationTurn, note => {
+    listening = true;
+    voiceNote = note;
+    renderConversationControls();
+  }, note => {
+    session = null;
+    generation++;
+    listening = false;
+    voiceNote = note;
+    talk.setAttribute("aria-pressed", "false");
+    setText("#talk span", "Start talking");
+    cancelReply();
+    panel.style.removeProperty("--level");
+  }, level => panel.style.setProperty("--level", level.toFixed(2)));
+  session.start();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) session?.stop("Conversation paused while the tab was hidden.");
+});
 const timeoutSwitch = document.querySelector("#timeout");
 const heartbeat = document.querySelector("#heartbeat");
 const linkLoss = document.querySelector("#link-loss");
@@ -63,6 +110,7 @@ function showSheet(active) {
     if (!child.classList.contains("sheet")) child.inert = Boolean(active);
   }
   if (active) {
+    session?.stop();
     enlarge(false);
     if (matchMedia("(max-width: 920px)").matches) panel.scrollIntoView({block:"start"});
     panel.querySelector(".sheet:not([hidden]) [data-close]").focus({preventScroll:true});
@@ -78,23 +126,96 @@ for (const tab of tabs) {
 }
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
-  if (app.classList.contains("expanded")) enlarge(false);
+  if (session) session.stop();
+  else if (app.classList.contains("expanded")) enlarge(false);
   else panel.querySelector(".sheet:not([hidden]) [data-close]")?.click();
 });
-function extraPrompts(open) {
-  more.setAttribute("aria-expanded", String(open));
-  more.firstChild.textContent = open ? "Show less " : "Show more ";
-  more.querySelector("use").setAttribute("href", open ? "#i-minus" : "#i-plus");
-  for (const button of document.querySelectorAll(".extra")) button.hidden = !open;
+const promptBox = document.querySelector("#prompts");
+const languageButtons = document.querySelectorAll("[data-lang]");
+const groupButtons = document.querySelectorAll("[data-group]");
+const voiceToggle = document.querySelector("#voice-toggle");
+const audio = new LocalAudio();
+let prompts, localPlayback = false, activeReplay = null;
+let language = "ar", group = "actions", lastGesture = "Move hand";
+const icons = {
+  actions: ["wave", "smile", "greet", "think", "confused", "alert", "sad", "reset"],
+  present: ["book", "face", "wave", "mic", "wifi", "route", "chat", "terminal"],
+  project: ["cube", "drive", "face", "cube", "terminal", "speed", "camera", "sound"],
+};
+// Keep long questions legible on two narrow columns. Submit the full prepared phrase.
+const shortLabels = {
+  present: ["Present the project", "Who are you?", "What can you do?", "Speech recognition", "Offline mode", "Connection loss", "How you answer", "Where is the AI?"],
+  project: ["Why simulate?", "Real movement", "Robot colors", "Printed parts", "Controller boards", "Distance sensor", "Camera", "Robot voice"],
+};
+
+function icon(id) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "#i-" + id);
+  svg.append(use);
+  return svg;
 }
-more.addEventListener("click", () => extraPrompts(more.getAttribute("aria-expanded") !== "true"));
+
+function renderPrompts() {
+  const en = language === "en";
+  for (const b of groupButtons) b.setAttribute("aria-pressed", String(b.dataset.group === group));
+  for (const b of languageButtons) b.setAttribute("aria-pressed", String(b.dataset.lang === language));
+  promptBox.lang = input.lang = welcome.lang = en ? "en" : "ar-EG";
+  promptBox.dir = welcome.dir = en ? "ltr" : "rtl";
+  input.placeholder = en ? "Type a message…" : "اكتب رسالتك هنا…";
+  send.lang = form.querySelector("label").lang = document.querySelector("#speak-label").lang = input.lang;
+  send.setAttribute("aria-label", en ? "Send" : "إرسال");
+  form.querySelector("label").textContent = en ? "Ask a question or enter a command" : "اكتب سؤالك أو قول عايز الروبوت يعمل إيه";
+  for (const child of welcome.querySelectorAll("h3, p")) {
+    child.lang = welcome.lang;
+    child.dir = welcome.dir;
+  }
+  setText("#welcome h3", en ? "What shall we try?" : "أهلاً! تحب نجرّب إيه؟");
+  setText("#welcome p", en ? "Speak in English or pick a prompt below." : "اتكلّم بالمصري أو اختار أمر من تحت.");
+  if (!prompts) return;
+  promptBox.replaceChildren();
+  for (const [i, pair] of prompts[group].entries()) {
+    const phrase = pair[en ? 1 : 0];
+    const b = document.createElement("button");
+    b.dataset.phrase = b.title = phrase;
+    b.disabled = busy || listening;
+    b.append(icon(icons[group][i]), (en && shortLabels[group]?.[i]) || phrase);
+    b.addEventListener("click", () => session ? session.submit(phrase) : ask(phrase, "example"));
+    promptBox.append(b);
+  }
+  renderConversationControls();
+}
+
+for (const b of groupButtons) b.addEventListener("click", () => {
+  group = b.dataset.group;
+  renderPrompts();
+});
+for (const b of languageButtons) b.addEventListener("click", () => {
+  language = b.dataset.lang;
+  if (!session) voiceNote = "";
+  renderPrompts();
+});
+
+const promptToggle = document.querySelector("#toggle-prompts");
+promptToggle.addEventListener("click", () => {
+  const area = document.querySelector(".suggestions");
+  area.hidden = !area.hidden;
+  promptToggle.setAttribute("aria-expanded", String(!area.hidden));
+  promptToggle.querySelector("use").setAttribute("href", area.hidden ? "#i-plus" : "#i-minus");
+  setText("#toggle-prompts span", area.hidden ? "Show prompts" : "Hide prompts");
+  transcript.scrollTop = transcript.scrollHeight;
+});
 clear.addEventListener("click", () => {
+  if (studio.focus) studio.showView("default");
   cancelReply();
+  voiceNote = "";
   chatHistory.length = 0;
   transcript.replaceChildren();
   transcript.hidden = true;
   welcome.hidden = false;
-  clear.disabled = true;
+  renderConversationControls();
   showFlow("Waiting", "Waiting", "Waiting", "Send a message to see how the demo handles it.");
   input.focus({ preventScroll: true });
 });
@@ -117,7 +238,7 @@ function displayLinkState(state) {
 }
 
 const face = new FaceLink(navigator.serial, displayLinkState);
-if (navigator.serial?.requestPort) {
+if (!website && navigator.serial?.requestPort) {
   oledControls.hidden = false;
   document.querySelector("#no-serial").hidden = true;
   oledButton.addEventListener("click", () => {
@@ -153,6 +274,7 @@ function message(label, text, type = "incoming") {
 }
 
 async function request(path, payload) {
+  if (website) return website.request(path, payload);
   const options =
     payload === undefined
       ? {}
@@ -183,9 +305,10 @@ function cancelWave() {
   studio.wave(false);
 }
 
-function wave() {
+function wave(gesture) {
   cancelWave();
-  studio.wave(true);
+  lastGesture = gesture === "greeting" ? "Greeting" : "Move hand";
+  studio.wave(true, gesture);
   waveTimer = setTimeout(cancelWave, 1450);
 }
 
@@ -196,15 +319,24 @@ function setBusy(value) {
 }
 
 function renderConversationControls() {
+  const mode = !session ? "Conversation" : speaking ? "Speaking" :
+    busy ? "Thinking" : session.ready ? "Listening" :
+    voiceNote.startsWith("Transcribing") ? "Transcribing" : "Connecting";
+  setText("#chat-title", mode);
   face.update({ listening, thinking: busy, speaking });
   studio.update({ listening, thinking: busy, speaking });
-  clear.disabled = busy || listening || transcript.hidden;
-  send.disabled = busy || listening;
-  speak.disabled = !micAvailable || busy;
-  for (const button of exampleButtons) button.disabled = busy || listening;
+  talk.disabled = !session && (busy || listening);
+  clear.disabled = Boolean(session) || busy || listening || transcript.hidden;
+  send.disabled = Boolean(session) || busy || listening;
+  speak.disabled = Boolean(session) || !micAvailable || busy || (listening && Boolean(audio.capture) && !audio.finishInput);
+  for (const replay of transcript.querySelectorAll(".replay")) replay.disabled = Boolean(session) || listening || busy;
+  input.readOnly = Boolean(session) || listening;
+  for (const button of promptBox.children) button.disabled = session ? !session.ready : busy || listening;
+  for (const button of [...languageButtons, ...groupButtons]) button.disabled = listening && !session;
+  showVoiceControl();
   speak.setAttribute("aria-pressed", String(listening));
-  setText("#speak-label", listening ? "وقف التسجيل" : "اتكلم");
-  speak.title = voiceNote;
+  setText("#speak-label", language === "en" ? (listening ? "Finish recording" : "Record in English") : (listening ? "وقف التسجيل" : "اتكلم"));
+  speak.title = voiceNote || (language === "en" ? "Record in English" : "Record in Egyptian Arabic");
   const note = voiceNote.startsWith("Dictation may") ? "" : voiceNote;
   if (voiceHelp.textContent !== note) voiceHelp.textContent = note;
 }
@@ -256,27 +388,33 @@ function resultPresentation(result) {
     return {
       label: "CHAT FALLBACK",
       route: "Fallback",
-      result: "Offline response",
+      result: website ? "Prepared reply" : "Offline response",
       type: "note",
     };
   }
   return {
-    label: "OFFLINE EXAMPLE",
+    label: "PROJECT Q&A",
     route: "Question to demo",
-    result: "Offline response",
+    result: website ? "Prepared reply" : "Offline response",
   };
 }
 
 function cancelReply() {
-  if (!currentUtterance) return;
+  audio.stop();
+  if (activeReplay) {
+    activeReplay.setAttribute("aria-pressed", "false");
+    activeReplay.title = "Play reply";
+    activeReplay = null;
+  }
+  const previous = currentUtterance;
   currentUtterance = null;
+  if (previous) speech.cancel();
   speaking = false;
-  speech.cancel();
   renderConversationControls();
 }
 
 function readReply(text) {
-  if (!egyptianVoice || !speech || !readAloud.checked || !text) return;
+  if (!egyptianVoice || !speech || !readAloud.checked || !/[ء-ي]/.test(text)) return;
   cancelReply();
   const utterance = new SpeechSynthesisUtterance(text);
   currentUtterance = utterance;
@@ -306,10 +444,12 @@ function readReply(text) {
 
 async function ask(text, source) {
   text = text.trim();
-  if (busy || listening || !text) return;
-  extraPrompts(false);
+  if (busy || listening || !text || (session && source !== "conversation")) return;
+  voiceNote = source === "conversation" ? "Preparing a reply…" : "";
+  if (localPlayback && readAloud.checked) audio.unlock();
   const ticket = generation;
   const inputLabel = {
+    conversation: "Hands-free microphone",
     voice: "Speech transcript",
     "edited voice": "Edited transcript",
     example: "Sample input",
@@ -326,23 +466,53 @@ async function ask(text, source) {
     true,
   );
   stage.classList.add("is-processing");
-  const pending = message("REQUEST IN PROGRESS", "ثانية واحدة…", "pending");
+  const pending = message("REQUEST IN PROGRESS", language === "ar" ? "ثانية واحدة…" : "One moment…", "pending");
   try {
     const result = await request("/api/ask", {
       text,
       simulate_timeout: timeoutSwitch.checked,
       history: chatHistory.slice(-4),
     });
+    if (source === "conversation" && ticket !== generation) return;
+    if (ticket === generation) {
+      if (result.topic === "camera") studio.showView("lens");
+      else if (studio.focus || studio.selectedView === "lens") studio.showView("default");
+    }
     const presentation = resultPresentation(result);
     if (ticket === generation && result.accepted) {
       if (matchMedia("(max-width: 920px)").matches && result.action !== "stop") window.scrollTo(0, 0);
-      if (result.action === "gesture") wave();
+      if (result.action === "gesture") wave(result.args.gesture);
+      else cancelWave();
     }
     if (result.accepted && result.action === "stop") cancelWave();
-    const display = result.reason
-      ? `${result.text} (${result.reason})`
-      : result.text;
-    message(presentation.label, display, presentation.type);
+    // Keep speech-friendly letter spacing out of hardware names on screen.
+    const caption = result.text.replaceAll("E S P 32 camera board", "ESP32-CAM board")
+      .replaceAll("E S P 32", "ESP32").replaceAll("O L E D", "OLED")
+      .replaceAll("إي إس بي اتنين وتلاتين كام", "ESP32-CAM");
+    const display = result.reason ? `${caption} (${result.reason})` : caption;
+    const article = message(presentation.label, display, presentation.type);
+    if (result.topic === "camera" && studio.gl) {
+      const focus = document.createElement("button");
+      focus.className = "show-lens";
+      focus.append(icon("camera"), "ESP32-CAM");
+      focus.title = "Locate the camera on the model";
+      focus.addEventListener("click", () => {
+        studio.showView("lens");
+        if (matchMedia("(max-width: 920px)").matches) window.scrollTo(0, 0);
+      });
+      article.append(focus);
+    }
+    if (localPlayback && result.speech_id) {
+      const replay = document.createElement("button");
+      replay.className = "replay";
+      replay.title = "Play reply";
+      replay.setAttribute("aria-label", "Play or stop this reply");
+      replay.setAttribute("aria-pressed", "false");
+      replay.append(icon("sound"));
+      article.querySelector(".message-label").append(replay);
+      replay.addEventListener("click", () => localReply(result.speech_id, replay));
+      if (ticket === generation && readAloud.checked) localReply(result.speech_id, replay);
+    }
     const note = Array.isArray(result.trace)
       ? result.trace.join(" → ")
       : "Response received from the demo.";
@@ -354,17 +524,124 @@ async function ask(text, source) {
       );
       if (chatHistory.length > 4) chatHistory.splice(0, chatHistory.length - 4);
     }
-    if (ticket === generation) readReply(result.text);
+    if (!localPlayback && ticket === generation) readReply(result.text);
   } catch (error) {
+    if (source === "conversation") session?.stop("Connection lost. Start talking to retry.");
     message("DEMO", error.message, "note");
     showFlow(inputLabel, "Request failed", "No response", error.message);
   } finally {
     pending.remove();
     stage.classList.remove("is-processing");
     setBusy(false);
+    transcript.scrollTop = transcript.scrollHeight;
     await refreshStatus();
   }
 }
+
+function showVoiceControl() {
+  voiceToggle.hidden = !localPlayback && !egyptianVoice;
+  voiceToggle.setAttribute("aria-pressed", String(readAloud.checked));
+  voiceToggle.querySelector("use").setAttribute("href", readAloud.checked ? "#i-sound" : "#i-mute");
+  setText("#voice-toggle span", speaking && readAloud.checked ? "Speaking…" : readAloud.checked ? "Voice on" : "Voice off");
+  voiceToggle.title = readAloud.checked ? "Mute spoken replies" : "Read replies aloud";
+}
+
+function localReply(id, replay) {
+  const alreadyPlaying = activeReplay === replay;
+  cancelReply();
+  if (alreadyPlaying || listening) return;
+  audio.unlock();
+  activeReplay = replay;
+  replay.setAttribute("aria-pressed", "true");
+  replay.title = "Stop playback";
+  audio.play(id, () => {
+    speaking = true;
+    if (session) voiceNote = "Mic paused while the robot speaks";
+    renderConversationControls();
+  }, error => {
+    if (error && session) return session.stop(error);
+    if (error) voiceNote = error;
+    cancelReply();
+  });
+}
+
+function listenLocally() {
+  if (listening) {
+    audio.finishInput?.();
+    return;
+  }
+  cancelReply();
+  listening = true;
+  voiceNote = "Waiting for microphone access…";
+  audio.listen(language, group, state => {
+    voiceNote = state === "recording"
+      ? (language === "ar" ? "Listening in Egyptian Arabic · Tap to finish" : "Listening in English · Tap to finish")
+      : hosted ? "Transcribing with Cloudflare…" : "Transcribing on this laptop…";
+    renderConversationControls();
+  }, (phrase, error) => {
+    listening = false;
+    if (phrase) {
+      input.value = phrase;
+      inputSource = "voice";
+      voiceNote = "Review the transcript, then send.";
+      input.focus();
+    } else {
+      voiceNote = error;
+    }
+    renderConversationControls();
+  });
+  renderConversationControls();
+}
+
+async function setupVoice() {
+  try {
+    const options = await request("/api/voice");
+    hosted = Boolean(options.hosted);
+    prompts = options.prompts;
+    localPlayback = options.playback && Boolean(window.AudioContext);
+    if (localPlayback) {
+      readAloud.checked = true;
+      voiceOption.hidden = false;
+      document.querySelector("#no-voice").hidden = true;
+      setText("#read-aloud-label", hosted ? "Read replies aloud · Recorded voices" : "Read replies aloud · Local voices");
+    } else {
+      updateVoices();
+      speech?.addEventListener?.("voiceschanged", updateVoices);
+    }
+    if (options.microphone) {
+      micAvailable = Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && window.OfflineAudioContext);
+      talk.hidden = !localPlayback || !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode;
+      if (micAvailable) speak.addEventListener("click", () => {
+        if (!hosted || listening || window.confirm("Send this recording to Cloudflare for transcription?")) listenLocally();
+      });
+      else voiceNote = "Microphone unavailable here. Try Chrome or Edge, or type.";
+      setText("#voice-description", "Start talking detects Egyptian Arabic and English and sends each turn automatically. End chat releases the microphone. For review before sending, choose AR or EN and tap the smaller microphone. " +
+        (hosted ? "Cloudflare transcribes speech." : "Whisper runs on this computer.") + " " + (options.voices || ""));
+    } else {
+      setText("#voice-description", "Local Whisper is unavailable. Browser dictation may send audio to the browser provider. You’ll be asked first.");
+      setupSpeech();
+    }
+    renderPrompts();
+  } catch {
+    voiceNote = "Couldn’t load prompts. Refresh after starting the demo.";
+    renderConversationControls();
+  }
+}
+
+function cancelInput() {
+  if (session) return session.stop();
+  if (!listening) return;
+  audio.cancelInput();
+  browserRecognition?.abort();
+  listening = false;
+  voiceNote = "";
+  renderConversationControls();
+}
+
+window.addEventListener("pagehide", () => {
+  cancelInput();
+  cancelReply();
+});
 
 function setupSpeech() {
   voiceNote =
@@ -372,14 +649,13 @@ function setupSpeech() {
   if (!Recognition) return;
   let recognition;
   try {
-    recognition = new Recognition();
+    browserRecognition = recognition = new Recognition();
   } catch {
     return;
   }
   micAvailable = true;
   voiceNote =
     "Dictation may send audio to your browser’s speech provider. Review the transcript before sending.";
-  recognition.lang = "ar-EG";
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   recognition.addEventListener("result", (event) => {
@@ -411,7 +687,7 @@ function setupSpeech() {
   });
   recognition.addEventListener("end", () => {
     listening = false;
-    if (voiceNote === "Listening in Egyptian Arabic…") {
+    if (voiceNote.startsWith("Listening in")) {
       voiceNote = "No transcript was returned. Try again or type your message.";
     }
     renderConversationControls();
@@ -427,9 +703,10 @@ function setupSpeech() {
     }
     cancelReply();
     try {
+      recognition.lang = language === "ar" ? "ar-EG" : "en-US";
       recognition.start();
       listening = true;
-      voiceNote = "Listening in Egyptian Arabic…";
+      voiceNote = language === "ar" ? "Listening in Egyptian Arabic…" : "Listening in English…";
     } catch {
       voiceNote =
         "The browser could not start voice input. You can still type your message.";
@@ -443,15 +720,14 @@ function updateVoices() {
   const matches = speech
     .getVoices()
     .filter(({ lang }) => lang.toLowerCase().replace("_", "-") === "ar-eg");
-  const selectedVoice = matches.find(({ localService }) => localService) || matches[0] || null;
+  const selectedVoice = matches.find(({ localService }) => localService) || null;
   // A missing local voice must never silently switch an opted-in user to remote synthesis.
   if (selectedVoice !== egyptianVoice) readAloud.checked = false;
   egyptianVoice = selectedVoice;
   voiceOption.hidden = !egyptianVoice;
   document.querySelector("#no-voice").hidden = Boolean(egyptianVoice);
-  setText("#read-aloud-label", egyptianVoice?.localService
-    ? "Read replies aloud"
-    : "Read aloud · Sends text to speech provider");
+  setText("#read-aloud-label", "Read Arabic aloud · Browser voice");
+  showVoiceControl();
 }
 
 function renderControls() {
@@ -473,7 +749,7 @@ function renderStatus(status) {
   const lost = Boolean(simulatorAvailable && !status.heartbeat_ok);
   stage.classList.toggle("is-moving", Boolean(status?.moving));
   stage.classList.toggle("is-lost", lost);
-  studio.update({ moving: Boolean(status?.moving), happy: status?.emotion === "happy" });
+  studio.update({ moving: Boolean(status?.moving), emotion: status?.emotion || "idle" });
 
   heartbeat.classList.toggle("good", Boolean(status?.heartbeat_ok));
   heartbeat.classList.toggle("warn", !simulatorAvailable || lost);
@@ -488,7 +764,7 @@ function renderStatus(status) {
 
   const sourceLabels = {
     external: "Team simulator · Loopback",
-    "built-in": "Built-in simulator",
+    "built-in": website ? "Browser simulator" : "Built-in simulator",
   };
   setText(
     "#source",
@@ -496,6 +772,7 @@ function renderStatus(status) {
   );
 
   let modelLabel = "Disconnected";
+  if (status?.chat_mode === "web") modelLabel = "Web demo";
   if (status?.chat_mode === "offline") modelLabel = "Offline";
   if (status?.chat_mode === "ollama") {
     modelLabel =
@@ -524,7 +801,7 @@ function renderStatus(status) {
     "#action-value",
     typeof status?.last_action === "string"
       ? (status.simulator_source === "built-in"
-          ? { gesture: "Wave", set_emotion: "Smile" }[status.last_action] ?? status.last_action
+          ? { gesture: lastGesture, set_emotion: status.emotion === "happy" ? "Smile" : status.emotion }[status.last_action] ?? status.last_action
           : status.last_action.replaceAll("_", " "))
       : "—",
   );
@@ -620,9 +897,6 @@ form.addEventListener("submit", (event) => {
 input.addEventListener("input", () => {
   if (inputSource === "voice") inputSource = "edited voice";
 });
-for (const button of exampleButtons) {
-  button.addEventListener("click", () => ask(button.dataset.phrase, "example"));
-}
 linkLoss.addEventListener("click", showLinkLoss);
 reconnect.addEventListener("click", restoreLink);
 returnLink.addEventListener("click", restoreLink);
@@ -630,10 +904,16 @@ timeoutSwitch.addEventListener("change", () => {
   document.querySelector("#guide-open").toggleAttribute("data-timeout", timeoutSwitch.checked);
 });
 readAloud.addEventListener("change", () => {
-  if (!readAloud.checked) cancelReply();
+  if (!readAloud.checked) { session?.stop(); cancelReply(); }
+  else if (localPlayback) audio.unlock();
+  showVoiceControl();
+});
+voiceToggle.addEventListener("click", () => {
+  readAloud.click();
 });
 stop.addEventListener("click", async () => {
   generation++;
+  cancelInput();
   cancelReply();
   cancelWave();
   try {
@@ -648,8 +928,6 @@ stop.addEventListener("click", async () => {
     message("DEMO", error.message, "note");
   }
 });
-setupSpeech();
-updateVoices();
-speech?.addEventListener?.("voiceschanged", updateVoices);
+setupVoice();
 renderConversationControls();
 poll();

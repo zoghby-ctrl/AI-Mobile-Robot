@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f6f4">
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <title>ECU Robot Lab · Mobile Robot</title>
   <link rel="stylesheet" href="/demo.css">
   <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,6 +30,15 @@
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 5 6-5 6m8-1h8"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v6a3 3 0 1 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h3a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2V9q0-2 1-2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-front" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9v2m8-2v2m-6 4h4"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="i-greet" viewBox="0 0 24 24"><path d="M4 17V6q0-3 3-3h11q3 0 3 3v8q0 3-3 3h-8l-6 4zM8 8v1m8-1v1m-6 3q2 2 4 0"/></symbol>
+    <symbol id="i-think" viewBox="0 0 24 24"><path d="M8 14a6.5 6.5 0 1 1 8 0l-1.5 3h-5zM10 21h4M12 17v-5l-2-2m2 2 2-2"/></symbol>
+    <symbol id="i-confused" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9v1m8-2v2m-7 6 6-2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-sad" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9v1m8-1v1m-7 6q3-4 6 0"/></symbol>
     <symbol id="i-wave" viewBox="0 0 24 24"><path d="M5 13 3 11a1.5 1.5 0 0 1 2-2l3 2-4-6a1.45 1.45 0 0 1 2.5-1.5L11 10 8 4a1.4 1.4 0 0 1 2.6-1l3 6-1-4a1.45 1.45 0 0 1 2.8-.8l2 7 1-2a1.55 1.55 0 0 1 3 1l-2 7q-4.8 9-12 .6L5 15l-2-2a1.5 1.5 0 0 1 2-2l3 3M19 2l2 3M2 18l3 3"/></symbol>
     <symbol id="i-smile" viewBox="0 0 24 24"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M8 10v.8m8-.8v.8m-8 3.5q4 5 8 0"/></symbol>
     <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 16q3-3 6 0m-3 3v.3"/></symbol>
@@ -73,6 +83,12 @@
           <button class="square" aria-label="Rotate 45 degrees" title="Rotate 45 degrees" data-view="turn"><svg aria-hidden="true"><use href="#i-turn"/></svg></button>
           <button class="square" aria-label="Reset view" title="Reset view" data-view="reset"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
         </div>
+        <div id="lens-label" hidden><span>ESP32-CAM</span></div>
+        <div id="angles" role="group" aria-label="Model views" hidden>
+          <button data-camera="default" aria-pressed="true" title="Three-quarter view"><svg aria-hidden="true"><use href="#i-cube"/></svg>3D</button>
+          <button data-camera="front" aria-pressed="false" title="Front view"><svg aria-hidden="true"><use href="#i-front"/></svg>Front</button>
+          <button data-camera="lens" aria-pressed="false" title="Inspect the camera"><svg aria-hidden="true"><use href="#i-camera"/></svg>Lens</button>
+        </div>
         <div class="hint"><svg aria-hidden="true"><use href="#i-mouse"/></svg><span id="orbit-hint">Loading 3D view…</span></div>
         <div id="motion-note" role="status" hidden></div>
         <button id="return-link" hidden>Reconnect</button>
@@ -88,30 +104,31 @@
     <section class="panel" aria-labelledby="chat-title">
       <header class="chat-head">
         <div class="heading"><svg aria-hidden="true"><use href="#i-chat"/></svg><h2 id="chat-title">Conversation</h2></div>
-        <span id="chat-mode">Connecting</span>
+        <span id="chat-mode" class="sr-only">Connecting</span>
+        <button id="talk" hidden aria-pressed="false" aria-describedby="voice-help"><svg aria-hidden="true"><use href="#i-disc"/></svg><span>Start talking</span></button>
         <button class="square" id="clear-chat" aria-label="Clear conversation" title="Clear conversation" disabled><svg aria-hidden="true"><use href="#i-clear"/></svg></button>
       </header>
       <div class="thread">
         <div id="welcome">
           <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <h3 lang="ar-EG" dir="rtl">أهلاً! تحب نجرّب إيه؟</h3>
-          <p lang="ar-EG" dir="rtl">اسألني بالمصري أو اختار أمر من تحت.</p>
+          <p lang="ar-EG" dir="rtl">اتكلّم بالمصري أو اختار أمر من تحت.</p>
         </div>
         <div id="transcript" role="log" aria-label="Conversation" tabindex="0" hidden></div>
       </div>
       <div class="suggestions">
-        <div class="section-label">Quick prompts
-          <button id="more" aria-controls="prompts" aria-expanded="false">Show more <svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <div class="section-label">
+          <div class="prompt-tabs" role="group" aria-label="Choose prompts">
+            <button data-group="actions" aria-pressed="true">Actions</button>
+            <button data-group="present" aria-pressed="false">Presentation</button>
+            <button data-group="project" aria-pressed="false">Project</button>
+          </div>
+          <div class="languages" role="group" aria-label="Prompts and microphone language">
+            <button data-lang="ar" aria-label="Egyptian Arabic" aria-pressed="true">AR</button>
+            <button data-lang="en" aria-label="English" aria-pressed="false">EN</button>
+          </div>
         </div>
-        <div id="prompts" lang="ar-EG" dir="rtl" role="group" aria-label="Conversation starters">
-          <button data-phrase="لوّح بإيدك" aria-label="لوّح بإيدك"><svg aria-hidden="true"><use href="#i-wave"/></svg>لوّح بإيدك</button>
-          <button data-phrase="ابتسم" aria-label="ابتسم"><svg aria-hidden="true"><use href="#i-smile"/></svg>ابتسم</button>
-          <button data-phrase="المحاكي بيوضح إيه؟" aria-label="المحاكي بيوضح إيه؟"><svg aria-hidden="true"><use href="#i-cube"/></svg>المحاكي بيوضح إيه؟</button>
-          <button data-phrase="لو الواي فاي فصل، إيه اللي يحصل؟" aria-label="لو الواي فاي فصل، إيه اللي يحصل؟"><svg aria-hidden="true"><use href="#i-wifi"/></svg>لو الواي فاي فصل؟</button>
-          <button class="extra" data-phrase="ما تتحركش شمال" hidden><svg aria-hidden="true"><use href="#i-chat"/></svg>ما تتحركش شمال</button>
-          <button class="extra" data-phrase="سعر النسخة كام؟" hidden><svg aria-hidden="true"><use href="#i-chat"/></svg>سعر النسخة كام؟</button>
-          <button class="extra" data-phrase="اللي شايفينه محاكاة؟ وإيه اللي اتجرّب على القطع؟" hidden><svg aria-hidden="true"><use href="#i-chat"/></svg>اللي شايفينه محاكاة؟ وإيه اللي اتجرّب على القطع؟</button>
-        </div>
+        <div id="prompts" lang="ar-EG" dir="rtl" role="group" aria-label="Conversation starters"></div>
       </div>
       <div class="composer">
         <form id="ask-form">
@@ -124,7 +141,8 @@
         </form>
         <div id="voice-help" role="status"></div>
         <div class="meta">
-          <span>Egyptian Arabic</span>
+          <button id="voice-toggle" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#i-mute"/></svg><span>Voice off</span></button>
+          <button id="toggle-prompts" aria-expanded="true" aria-controls="prompts"><svg aria-hidden="true"><use href="#i-minus"/></svg><span>Hide prompts</span></button>
           <button id="route-open" aria-controls="trace" aria-expanded="false"><svg aria-hidden="true"><use href="#i-route"/></svg>Request path</button>
         </div>
       </div>
@@ -134,10 +152,11 @@
         <div class="sheet-content">
           <p class="muted">Use the built-in simulator. Close this guide to return to the conversation.</p>
           <ol>
-            <li><b>Wave and smile</b><p>Choose <bdi lang="ar-EG">لوّح بإيدك</bdi> and then <bdi lang="ar-EG">ابتسم</bdi>. Watch the arm and eyes. Speed stays at zero.</p></li>
+            <li><b>Move a hand and smile</b><p>Choose <bdi lang="ar-EG">حرك يدك</bdi> and then <bdi lang="ar-EG">ابتسم</bdi>. Watch the arm and eyes. Speed stays at zero.</p></li>
+            <li><b>Present the project</b><p>Choose AR or EN, then Presentation. Start with <bdi lang="ar-EG">قدم المشروع</bdi> or “Present the project”. Use the speaker next to a reply to hear it again.</p></li>
             <li><b>Ask for clarification</b><p>Send <bdi lang="ar-EG">ما تتحركش شمال</bdi>. The robot should ask what you mean. The last command stays the same.</p></li>
             <li><b>Try an offline question</b><p>Ask <bdi lang="ar-EG">المحاكي بيوضح إيه؟</bdi> and then <bdi lang="ar-EG">سعر النسخة كام؟</bdi>. The price remains unconfirmed.</p></li>
-            <li><b>Rehearse a timeout</b><p>Turn on the switch below and ask the first question again. Look for Chat fallback. Turn it off and repeat for Offline example.</p>
+            <li><b>Rehearse a timeout</b><p>Turn on the switch below and ask the first question again. Look for Chat fallback. Turn it off and repeat for Project Q&A.</p>
               <label class="switch">Simulate chat timeout<input id="timeout" type="checkbox"></label>
             </li>
             <li><b>Stop during movement</b><p>Start link loss, then press Stop immediately. Reconnect after the heartbeat expires. For a typed stop, prepare <bdi lang="ar-EG">لا، قف</bdi> first, then start link loss and press Enter in chat.</p></li>
@@ -154,7 +173,7 @@
         <header><h2 id="settings-title">Settings</h2><button class="square" aria-label="Close settings" title="Close settings" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
         <div class="sheet-content">
           <h3>Voice</h3>
-          <p>Dictation can send audio to your browser’s speech service. Press the microphone, review the transcript, then send.</p>
+          <p id="voice-description">Choose AR or EN before recording. Check the transcript before sending.</p>
           <label class="switch" id="read-aloud-option" hidden><span id="read-aloud-label">Read replies aloud</span><input type="checkbox" id="read-aloud"></label>
           <p id="no-voice">No Egyptian Arabic playback voice is available. Replies appear as text.</p>
           <h3>OLED display</h3>

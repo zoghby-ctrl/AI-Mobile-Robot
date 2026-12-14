@@ -11,13 +11,29 @@ from urllib.request import urlopen
 
 DATA_DIR = Path(os.getenv("LOCALAPPDATA") or Path.home())
 DEFAULT = Path(os.getenv("ECU_VOICE_HOME") or DATA_DIR / "ECU-Robot-Voice")
-VOICE = "ar_JO-kareem-medium"
 BASE = {
+    "minilm": "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9/",
+    "kokoro": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/",
     "whisper": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/",
-    "piper": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ar/ar_JO/kareem/medium/",
 }
 # Exact files from the tested handoff. Review upstream updates before changing these.
 ASSETS = {
+    "minilm/model_quantized.onnx": (
+        22972370,
+        "afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1",
+    ),
+    "minilm/tokenizer.json": (
+        711661,
+        "da0e79933b9ed51798a3ae27893d3c5fa4a201126cef75586296df9b4d2c62a0",
+    ),
+    "kokoro/kokoro-v1.0.int8.onnx": (
+        92361271,
+        "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
+    ),
+    "kokoro/voices-v1.0.bin": (
+        28214398,
+        "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+    ),
     "whisper/config.json": (
         2309,
         "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
@@ -34,15 +50,6 @@ ASSETS = {
         459861,
         "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
     ),
-    f"piper/{VOICE}.onnx": (
-        63201294,
-        "9e95cab07b679da603bba17c4dec7ab3111320571964ee95c0379603c086491e",
-    ),
-    f"piper/{VOICE}.onnx.json": (
-        5024,
-        "ea6d9b9d9076dbdb6bf5c98c6a141ef154959d2359709b37855727964e7d6c4d",
-    ),
-    "piper/MODEL_CARD": (283, "38e1e4f94c4cb9eda041a639096763a8c5681d0be5a5b3e22f990aed6bb4b86e"),
 }
 
 
@@ -71,11 +78,13 @@ def download(path: Path, url: str, size: int, digest: str) -> None:
         partial.unlink(missing_ok=True)
 
 
-def prepare(root: Path, *, check: bool = False, typed: bool = False) -> None:
+def prepare(root: Path, *, check: bool = False, group_only: str | None = None) -> None:
     for name, (size, digest) in ASSETS.items():
         group, filename = name.split("/")
-        if typed and group == "whisper":
+        if group_only and group_only != group:
             continue
+        if name == "minilm/model_quantized.onnx":
+            filename = "onnx/" + filename
         path = root / name
         if valid(path, size, digest):
             continue

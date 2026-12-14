@@ -1,6 +1,6 @@
 # Mechanical handoff
 
-Use [PRINT-ORDER.csv](3D-Print-Set/PRINT-ORDER.csv) with the [22 STL files](3D-Print-Set/01-Print-set/) for the current print quote. The manifest totals **55 pieces** for one set. Import at **100% scale in millimetres**. STL files have no embedded unit.
+Use [PRINT-ORDER.csv](3D-Print-Set/PRINT-ORDER.csv) with the [22 STL files](3D-Print-Set/01-Print-set/) for the current print quote. The quote totals **55 pieces** including spare rails and spacers. The [presentation](../pc/demo/README.md) describes a 37-piece color kit using the same 22 designs. Confirm the copy counts with the workshop. Import at **100% scale in millimetres**. STL files have no embedded unit.
 
 | Part | Copies |
 | --- | ---: |

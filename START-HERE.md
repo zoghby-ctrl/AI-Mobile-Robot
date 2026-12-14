@@ -4,7 +4,7 @@ Extract the whole archive first. Keep the sketch folders, Python packages, CAD a
 
 ## 1. Confirm the laptop demo
 
-Use Python 3.11+ and double-click [Start-demo.cmd](Start-demo.cmd) on Windows, or run `python -m pc.demo --open` from the project root. If the port is busy, add `--port 8010`. Select **لوّح بإيدك** and **ابتسم**. Run **Guided rehearsal** → **Rehearse link loss**, wait for a stop and reconnect. Confirm speed stays zero. The [walkthrough and recovery guide](docs/software-release/README.md) includes the expected states.
+Use Python 3.11+ and double-click [Start-demo.cmd](Start-demo.cmd) on Windows, or run `python -m pc.demo --open` from the project root. If the port is busy, add `--port 8010`. Select **حرك يدك** and **ابتسم**. Run **Guided rehearsal** → **Rehearse link loss**, wait for a stop and reconnect. Confirm speed stays zero. The [walkthrough and recovery guide](docs/software-release/README.md) includes the expected states.
 
 ## 2. Match the parts to this revision
 

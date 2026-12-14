@@ -7,6 +7,7 @@ layout(location=2) in vec3 finish;
 uniform vec2 viewScale;
 uniform vec2 orbit;
 uniform vec4 pose;
+uniform float focus;
 out vec3 N;
 out vec3 model;
 out float ao;
@@ -49,7 +50,7 @@ void main() {
     p.yz = spin(pose.w) * (p.yz - axle) + axle;
     n.yz = spin(pose.w) * n.yz;
   }
-  vec3 eye = camera(p - vec3(0., -5., 143.));
+  vec3 eye = camera(p - mix(vec3(0., -5., 143.),vec3(0., -4., 251.),focus));
   N = camera(n);
   gl_Position = vec4(eye.xy * viewScale, -eye.z / 500., 1.);
 }`;
@@ -62,7 +63,7 @@ in float ao;
 flat in int material;
 flat in int joint;
 out vec4 color;
-uniform vec4 displayPose;  // eyelid height, smile, speech, gaze
+uniform vec4 displayPose;  // eyelid height, expression, speech, gaze
 // sRGB material slots from the Blender assembly, in FINISHES order.
 const vec3 palette[11] = vec3[11](
   vec3(246,246,244), vec3(255,96,14), vec3(22,24,28),
@@ -79,10 +80,19 @@ vec3 screen() {
   vec2 p = vec2(abs(uv.x - displayPose.w)-11.5, uv.y-2.8);
   float eye = length(vec2(p.x, max(0.,abs(p.y)-1.65))) - 3.3;
   float happy = max(abs(length(p+vec2(0.,1.))-4.2)-1.35, -p.y-1.);
-  eye = mix(eye, happy, displayPose.y);
+  int face = int(displayPose.y);
+  if (face == 1) eye = happy;
+  if (face == 2) eye = length(vec2(p.x, (p.y-1.)*1.35)) - 3.45;
+  if (face == 3) eye = length(p-vec2(0.,sign(uv.x)*1.2)) - (uv.x > 0. ? 4.5 : 2.6);
+  if (face == 4) eye = abs(length(p)-4.1)-1.2;
+  if (face == 5) eye = max(abs(p.y + .55*p.x) - 1.4, abs(p.x) - 4.0);
   float blink = max(abs(p.x)-3.7,abs(p.y)-.7);
   eye = mix(blink,eye,displayPose.x);
   float mouth = max(abs(uv.y + 6.65 - .07*uv.x*uv.x)-1.0-displayPose.z, abs(uv.x)-6.);
+  if (face == 2) mouth = max(abs(uv.y+6.0)-.8-displayPose.z,abs(uv.x-2.5)-4.);
+  if (face == 3) mouth = max(abs(uv.y+6.0+sin(uv.x))-.9-displayPose.z,abs(uv.x)-5.);
+  if (face == 4) mouth = length(vec2(uv.x,uv.y+6.0))-2.5-displayPose.z;
+  if (face == 5) mouth = max(abs(uv.y+5.0+.08*uv.x*uv.x)-1.-displayPose.z,abs(uv.x)-6.);
   float d = min(eye,mouth);
   float glow = exp(-.68*max(d,0.));
   vec3 glass = vec3(.01,.018,.028) + .025*(uv.y+14.)/28.;
@@ -145,7 +155,7 @@ function programFor(gl, mesh) {
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(mesh, offset), gl.STATIC_DRAW);
   const uniform = name => gl.getUniformLocation(program, name);
   return { count: header[2], view: uniform("viewScale"), orbit: uniform("orbit"),
-           pose: uniform("pose"), display: uniform("displayPose") };
+           pose: uniform("pose"), focus: uniform("focus"), display: uniform("displayPose") };
 }
 
 const limit = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -158,6 +168,10 @@ export class Studio {
     this.floor = root.querySelector("#floor");
     this.hint = root.querySelector("#orbit-hint");
     this.controls = root.querySelector("#view-tools");
+    this.angles = root.querySelector("#angles");
+    this.lens = root.querySelector("#lens-label");
+    this.focus = 0;
+    this.selectedView = "default";
     this.motion = matchMedia("(prefers-reduced-motion: reduce)");
     this.state = {};
     this.yaw = -.55;
@@ -183,7 +197,7 @@ export class Studio {
       this.program = programFor(gl, await response.arrayBuffer());
       this.gl = gl;
       this.root.classList.add("interactive");
-      this.controls.hidden = false;
+      this.controls.hidden = this.angles.hidden = false;
       if (!this.observer) {
         this.bind();
         this.observer = new ResizeObserver(() => this.resize());
@@ -201,7 +215,7 @@ export class Studio {
     this.gl = null;
     this.root.classList.remove("interactive");
     this.floor.hidden = true;
-    this.controls.hidden = true;
+    this.controls.hidden = this.angles.hidden = this.lens.hidden = true;
     this.hint.textContent = "Static preview · WebGL unavailable";
     this.canvas.tabIndex = -1;
     clearTimeout(this.idle);
@@ -221,12 +235,36 @@ export class Studio {
     this.schedule();
   }
 
+  showView(mode) {
+    if (!this.gl) return;
+    const lens = mode === "lens";
+    const yaw = lens ? -.11 : mode === "front" ? 0 : -.55;
+    const fromYaw = yaw + Math.atan2(Math.sin(this.yaw - yaw), Math.cos(this.yaw - yaw));
+    this.transition = {
+      start: performance.now(), from: [fromYaw, this.pitch, this.zoom, this.focus],
+      to: [yaw, mode === "default" ? .235 : .08, 1, lens ? 1 : 0],
+    };
+    this.selectMode(mode);
+    this.controls.querySelectorAll("button").forEach(button => { button.disabled = false; });
+    this.schedule();
+  }
+
+  selectMode(mode) {
+    this.selectedView = mode;
+    this.lens.hidden = true;
+    for (const b of this.angles.children) b.setAttribute("aria-pressed", String(b.dataset.camera === mode));
+    this.root.classList.toggle("lens-view", mode === "lens");
+  }
+
   bind() {
+    for (const b of this.angles.children) b.addEventListener("click", () => this.showView(b.dataset.camera));
     const canvas = this.canvas;
     let drag;
     canvas.addEventListener("pointerdown", e => {
       if (e.button !== 0 || !this.gl) return;
       canvas.setPointerCapture(e.pointerId);
+      this.transition = null;
+      this.selectMode(null);
       drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch, id: e.pointerId };
     });
     canvas.addEventListener("pointermove", e => {
@@ -237,11 +275,9 @@ export class Studio {
     });
     canvas.addEventListener("lostpointercapture", () => { drag = null; });
     const changeView = action => {
-      if (action === "reset") {
-        this.yaw = -.55;
-        this.pitch = .235;
-        this.zoom = 1;
-      }
+      if (action === "reset") return this.showView("default");
+      this.transition = null;
+      this.selectMode(null);
       if (action === "plus" || action === "minus") {
         this.zoom = limit(this.zoom + (action === "plus" ? .15 : -.15), .7, 1.6);
       }
@@ -254,6 +290,7 @@ export class Studio {
       button.addEventListener("click", () => changeView(button.dataset.view));
     }
     canvas.addEventListener("keydown", e => {
+      if (e.key.startsWith("Arrow")) { this.transition = null; this.selectMode(null); }
       if (e.key === "ArrowLeft") this.yaw -= .18;
       else if (e.key === "ArrowRight") this.yaw += .18;
       else if (e.key === "ArrowUp") this.pitch = Math.min(1.05, this.pitch + .1);
@@ -277,7 +314,8 @@ export class Studio {
     }
   }
 
-  wave(active) {
+  wave(active, gesture) {
+    this.greeting = gesture === "greeting";
     this.waveAt = active ? performance.now() : -Infinity;
     this.schedule();
   }
@@ -339,8 +377,23 @@ export class Studio {
     this.frame = 0;
     const gl = this.gl;
     if (!gl || !this.width || !this.height || document.hidden) return;
-    const { width, height, yaw, pitch, zoom, program: p } = this;
-    const scale = Math.min(width / 374, height / (382 + 34 * Math.sin(pitch))) * zoom;
+    if (this.transition) {
+      const {start, from, to} = this.transition;
+      const k = this.motion.matches ? 1 : ease((now-start)/650);
+      [this.yaw, this.pitch, this.zoom, this.focus] = from.map((value,i) => value + (to[i]-value)*k);
+      if (k >= 1) this.transition = null;
+    }
+    const { width, height, yaw, pitch, zoom, focus, program: p } = this;
+    const normalScale = Math.min(width / 374, height / (382 + 34 * Math.sin(pitch)));
+    const lensScale = Math.min(width / 157, height / 146);
+    const scale = (normalScale + (lensScale-normalScale)*focus) * zoom;
+    if (!this.transition && this.selectedView === "lens") {
+      // Lens centre in the actual assembly is (0, -38.5, 283) mm.
+      this.lens.hidden = false;
+      this.lens.style.top = (height/2 - scale*(32*Math.cos(pitch) - 34.5*Math.sin(pitch))) + "px";
+      this.lens.style.width = this.lens.style.height = Math.round(scale*10) + "px";
+    }
+    this.floor.style.opacity = String(1-focus);
     const view = [this.canvas.width, this.canvas.height, width, height, yaw, pitch, zoom].join("/");
     if (this.lastView !== view) {
       this.ground(scale);
@@ -350,23 +403,27 @@ export class Studio {
     const reduced = this.motion.matches;
     const waving = t >= 0 && t < 1.45;
     const lift = waving ? ease(t / .38) * ease((1.45 - t) / .4) : 0;
-    const arm = !waving ? 0 : reduced ? 1.25 : lift * (2.15 - .38 * Math.cos(16 * t));
-    const { happy, moving, listening, speaking, thinking } = this.state;
+    const arm = !waving ? 0 : reduced ? 1.25 : lift * (this.greeting ? 1.55 : 2.15 - .38 * Math.cos(16 * t));
+    const { emotion, moving, listening, speaking } = this.state;
+    const thinking = this.state.thinking || emotion === "thinking";
+    const face = waving ? 1 : thinking ? 2 : ({ happy: 1, confused: 3, alert: 4, sad: 5 }[emotion] || 0);
     const blink = now % 4500;
     const eyes = reduced ? 1 : 1 - ease(blink / 90) * ease((200 - blink) / 90);
     const speech = speaking && !reduced ? 1.2 + Math.sin(now * .021) : 0;
-    const gaze = thinking && !reduced ? Math.sin(now * .006) * 3 : 0;
-    const nod = (listening ? .09 : 0) + (thinking ? -.09 : 0) + (reduced ? 0 : .055 * lift);
+    const gaze = thinking ? (reduced ? 2 : Math.sin(now * .004) * 3) : 0;
+    const bow = this.greeting && waving ? lift * (.16 - .15 * Math.cos(10*t)) : .055 * lift;
+    const nod = (1-focus)*((listening ? .09 : 0) + (thinking ? -.09 : face === 5 ? .12 : 0) + (reduced ? 0 : bow));
     if (moving && !reduced) this.spin -= Math.min(now - (this.lastFrame || now), 65) * .004;
     this.lastFrame = now;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(p.focus, focus);
     gl.uniform2f(p.view, scale * 2 / width, scale * 2 / height);
     gl.uniform2f(p.orbit, yaw, pitch);
     gl.uniform4f(p.pose, -.11 - .17 * lift, nod, arm, this.spin);
-    gl.uniform4f(p.display, eyes, happy || waving ? 1 : 0, speech, gaze);
+    gl.uniform4f(p.display, eyes, face, speech, gaze);
     gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, 0);
 
-    if (!reduced && (waving || moving || thinking || speaking || blink < 210)) {
+    if (this.transition || (!reduced && (waving || moving || thinking || speaking || blink < 210))) {
       this.schedule();
     } else if (!reduced) {
       this.idle = setTimeout(() => this.schedule(), 4500 - blink);

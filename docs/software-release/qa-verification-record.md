@@ -1,32 +1,28 @@
 # Release verification
 
-**61 passed · 0 failed · 0 pending** on 12 December 2026 in a clean Windows 11 checkout of [`096314b`](https://github.com/zoghby-ctrl/AI-Mobile-Robot/commit/096314bc185fa71a85aa1d8730e5c782a00900dd). Python 3.12.10, Node.js 24.18.0, CMake 4.3.0-rc2 and MSVC 19.38. A separate [Ubuntu run on the integration PR](https://github.com/zoghby-ctrl/AI-Mobile-Robot/actions/runs/48904085849) also passed 61/61.
-
-The two incoming pull requests were checked together. The initial dashboard sample exceeded the v1 speed range. The previous release guide also described an earlier checkout, gave the wrong last command after a smile and skipped a moving state in the link-loss rehearsal. The [updated walkthrough](README.md#typed-demo-walkthrough) covers those transitions.
+**63 passed · 0 failed · 0 pending** on 14 December 2026 in a clean Windows 11 checkout of [`7152792`](https://github.com/zoghby-ctrl/AI-Mobile-Robot/commit/7152792d7424355029c1f7a62aa5309991f4b690). The run used Python 3.12.10, Node.js 24.18.0 and CMake 4.3.0-rc2.
 
 ## Reproduce
 
-Follow the [manifest](release-manifest.md) and [test setup](../../pc/qa/final_round/README.md), then run the exact command used for this report.
+Follow the [manifest](release-manifest.md) and [test setup](../../pc/qa/final_round/README.md), then run the following command from the repository root.
 
 ```sh
 python pc/qa/final_round/run_final_regression.py --strict
 ```
 
-The local runner writes `report.md` and `report.json` with full commands and observed output under `pc/qa/final_round/reports/`. The table below preserves case IDs, names and outcomes from the Windows JSON report. Machine paths and temporary ports are omitted. A single case can cover multiple tests.
+The runner saves Markdown and JSON under `pc/qa/final_round/reports/`. The case list below comes from the Windows JSON report. Each row can cover several tests.
 
 ## Additional observations
 
-| Check | Evidence |
+| Area | Evidence |
 | --- | --- |
-| [Startup #45](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/45) | [Integration #76](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/76) checks bundled assets and loopback startup, including a busy port. |
-| [Rehearsal #57](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/72) | The updated [browser view](robot-lab.png) was checked at 1440 × 900, 1280 × 720 and 390 × 844. Desktop checks covered view controls, wave, smile, clarification, fallback, both explicit stops and reconnection. |
-| [Regression #58](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/73) | The integrated runner passed its nine self-tests. The demo returned 13 unit tests, 8 scenarios and 6/6 fixture checks. |
-| [Release guide #59](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/74) | Clean local checkout and independent CI run complete. An independent teammate walkthrough and lead approval have yet to be recorded. |
-| [Face preview #49](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/75) | Standalone CTest passed 1/1 and the combined host build passed 2/2. Two exports of the [sheet](expressions.svg) matched byte for byte with 295 PBMs per export. |
-| [Board builds](../../firmware/README.md#build) | RobotController compiled for SPI and I²C, and RobotCamera compiled for AI Thinker. These checks did not upload sketches. |
-| [Speech](../../pc/robot_voice/README.md) | Eleven voice tests and four browser serial tests passed with simulated devices. Local speech files passed seven integrity checks. |
+| Local rehearsal | 19 demo tests, eight Arabic scenarios and six fixture checks passed. Playwright exercised the browser at 1366 × 768 and 390 × 844. Arabic gestures, smile, English camera focus, Stop and link recovery worked. The wheels stayed at 0.00 m/s after reconnecting. |
+| [Vision recovery #53](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/53) | The synthetic feed hid the marker while stale and showed a different position on the first fresh frame. |
+| [Simulator recovery #56](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/56) | The demo hid invalid telemetry, kept Q&A available and accepted fresh status without retrying commands. |
+| [Hosted build](../../pc/demo/site/README.md) | Eight tests passed with synthetic audio and separately with the cached voices. The deployable build contained 92 files. Worker transcription was mocked. |
+| [Local speech](../../pc/robot_voice/README.md) | 22 voice tests passed. The installed model files passed integrity checks. The offline benchmark matched 80 of 80 prepared cases and read 73 cached replies. It measures retrieval and cached audio loading. |
 
-The physical drive is disconnected by design. These checks establish no measured stopping time, power margin, joint clearance, microphone quality or camera performance. A live model reply and cloud service were outside the automated suite.
+No board was flashed. Physical travel, power, stopping time, live microphone quality, audible playback and live cloud transcription require separate verification. The [previous verification](https://github.com/zoghby-ctrl/AI-Mobile-Robot/blob/f5ffc79bd08d79fcd9b211d5f9c836e063e9a1fe/docs/software-release/qa-verification-record.md) records earlier board builds.
 
 ## Case results
 
@@ -60,6 +56,8 @@ The physical drive is disconnected by design. These checks establish no measured
 | `robot-voice` | Voice controller and fallback | PASS |
 | `scenario-tests` | Scenario validator tests | PASS |
 | `vision-recovery` | Fresh frame after a stale feed | PASS |
+| `hosted-demo` | Hosted build, simulator and speech endpoint | PASS |
+| `node-conversation` | Hands-free microphone turn taking | PASS |
 | `node-face` | Web Serial OLED synchronization | PASS |
 | `node-audit` | Protocol audit tests | PASS |
 | `node-test` | Protocol fixtures and schema | PASS |

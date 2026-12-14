@@ -4,7 +4,7 @@ Run the suite in a clean Git checkout to capture the exact commit and observed r
 
 ## Prepare the test environment
 
-Use Python 3.11+, Git, Node.js with npm, CMake and a C++17 compiler. The [release manifest](../../../docs/software-release/release-manifest.md) lists tested versions. From the repository root, activate a virtual environment and prepare the dependencies once before going offline.
+Use Python 3.11+, Git, Node.js 24 with npm, CMake and a C++17 compiler. The [release manifest](../../../docs/software-release/release-manifest.md) lists tested versions. From the repository root, activate a virtual environment and prepare the dependencies once before going offline.
 
 ```sh
 python -m pip install -r pc/voice/stt/requirements.txt -r pc/vision/requirements-opencv.txt
@@ -33,6 +33,7 @@ Use `--out DIR` for a different report location. For development, `--allow-dirty
 | --- | --- |
 | Startup and packaging | Git revision, startup check, 3D assets, print manifest, voice console and runner tests |
 | Browser services | Eight built-in scenarios, Stop, ambiguous text, timeout, outage, watchdog and reconnect against a standalone simulator |
+| Hosted demo and microphone | Temporary public build with synthetic clips, Worker responses, both prompt languages, heartbeat expiry and microphone turn taking |
 | Protocol and telemetry | Node contract and audit tests, simulated USB, valid dashboard ranges, sample and live states, vision loss and recovery |
 | Speech and language | Intent, offline Q&A, generated audio, captions, synthesis and playback failures |
 | C++ host | Drive stop behavior, expression sheet, six PBM sequences, blink transition and gesture timeline |

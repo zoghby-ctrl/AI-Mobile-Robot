@@ -1,4 +1,6 @@
-# Robot Lab · Egyptian Arabic demo
+# Robot Lab · Egyptian Arabic and English demo
+
+[Open the public demo](https://ecu-robot-lab.zoghby2007.workers.dev/) or [read how the hosted version works](site/README.md). The public microphone sends short clips to Cloudflare for transcription after you approve it. The local voice setup below uses Whisper on the laptop.
 
 From the repository root, start the rehearsal with Python 3.11 or later and a browser.
 
@@ -6,15 +8,21 @@ From the repository root, start the rehearsal with Python 3.11 or later and a br
 python -m pc.demo --open
 ```
 
-The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open, or press Ctrl+C to stop. Use `--port 8010` if the default port is busy. The built-in preview and typed offline answers need only Python's standard library. Leave dictation, read-aloud, USB and Ollama off for a fully offline browser rehearsal.
+The demo opens at [127.0.0.1:8008](http://127.0.0.1:8008/). Keep the terminal open, or press Ctrl+C to stop. Use `--port 8010` if the default port is busy. The built-in preview and typed offline answers need only Python's standard library. For local speech on Windows, follow the [voice setup](../robot_voice/README.md), then run [Start-demo.cmd](../../Start-demo.cmd).
 
-Try **لوّح بإيدك** to wave, **ابتسم** to smile or **المحاكي بيوضح إيه؟** to ask about the simulator. Watch the command and speed readouts. The robot moves only in the simulator. The optional USB link mirrors conversation states on the physical OLED.
+Choose **Start talking** for hands-free conversation. Allow microphone access, say **حرك يدك**, pause, then wait for **Listening** before asking “What does the camera do?” The microphone pauses during each reply. Each turn lasts up to eight seconds. **End chat**, **Stop**, hiding the tab or 60 seconds of silence releases the microphone. You can tap a prompt while the robot is listening.
+
+For the prompt labels or single recording mode, choose **AR** or **EN**. Each of the three tabs has eight prompts in both languages. The simulator keeps its dedicated **Stop** button available throughout.
+
+- **Actions** controls two gestures and six expressions. Try **حرك يدك** (Move your hand), **سلم علينا** (Say hello), **ابتسم** (Smile), **فكر** (Think), **استغرب** (Look confused), **انتبه** (Be alert), **ازعل** (Look sad) and **ارجع لطبيعتك** (Reset your face). A typed **قف** or **Stop** also works. These controls never drive physical wheels.
+- **Presentation** starts with **قدم المشروع** or **Present the project**. Follow with **فين الذكاء الاصطناعي؟** or **Where is the AI?** The laptop runs pretrained models and uses examples and answers written by the team. The project does not retrain the models.
+- **Project** covers the simulator, physical motion, electronics and design. The 37-piece kit uses 27 black, five white and five orange pieces from 22 designs. The original 55-piece quote covered extra copies. **Camera** explains the ESP32-CAM and locates it on the model. The **Lens** control opens the same view without using your webcam.
 
 ## Rehearse in this order
 
 Drag the [Blender assembly](../../mechanical/cad/Robot-assembly.blend) to orbit it. Use the view controls for zoom, rotation and reset. With the canvas focused, arrow keys orbit, + and − zoom, and Home resets the view. Expand the stage to present the robot and press Escape to return. Browsers without WebGL 2 show a still render. The model, poster and fonts are [bundled locally](../../tools/model/README.md).
 
-Open **Guided rehearsal** for the walkthrough, timeout switch and link-loss action. Use **Show more** for the remaining Arabic prompts. After each reply, **Request path** explains how the message was handled. The [scenario pack](../demo_scenarios/README.md) records the exact inputs and expected simulator state. **Stop** stays available while a local model is replying.
+Open **Guided rehearsal** for the walkthrough, timeout switch and link-loss action. After each reply, **Request path** explains how the message was handled. The [scenario pack](../demo_scenarios/README.md) records the exact inputs and expected simulator state. **Stop** stays available while a local model is replying.
 
 Run the automated offline rehearsal and the simulator fixture check from a clean checkout.
 
@@ -47,7 +55,11 @@ python -m pc.demo --open --ollama-model qwen3:4b-instruct-2507-q4_K_M
 
 Use the tag from `ollama list`. To rehearse a real connection failure, add `--ollama-port 9` if that port is unused. The same question should show **Chat fallback**. Offline, an unfamiliar question may get an honest “I don’t know.” Ask اللي شايفينه محاكاة؟ for an offline answer about the build.
 
-Browser dictation uses the laptop microphone and fills the text field for review before submission. The browser may send audio to its speech provider. Read-aloud prefers a local Egyptian Arabic voice. If only a remote voice is available, the checkbox warns that it sends reply text to the speech provider. Captions remain visible either way. For the robot microphone and local speech processing, use the [laptop voice controller](../robot_voice/README.md) separately.
+The Windows launcher looks for the voice environment under `ECU_VOICE_HOME`, a local path in `build/voice-home.txt`, or `%LOCALAPPDATA%\ECU-Robot-Voice`, in that order. Use a trusted installation. The small microphone button captures up to five seconds from the browser microphone. Tap it again to finish early. Whisper runs on the laptop and puts the transcript in the text field. Check short Arabic phrases carefully before pressing **Send**. Audio input stays in memory. Only submitted text can trigger a simulator action.
+
+With local voice installed, the first submitted prompt plays its reply. English uses Kokoro Heart. [KemeTone](site/README.md) speaks prepared Egyptian Arabic replies when installed. Microsoft Hoda is the fallback. Use **Voice on** to mute automatic playback or click the speaker by any reply to replay or stop it. **Stop** also cancels recording and playback. When Whisper is absent, browser dictation is optional and asks for consent before using a speech provider. Captions and typed input work without speech software.
+
+The [USB voice controller](../robot_voice/README.md) is a separate tool for the DevKit microphone. Disconnect the OLED in the browser before using that application.
 
 To exercise the team’s WAV adapters, install the optional STT dependencies and run the synthetic fixture rehearsal once:
 
@@ -102,7 +114,7 @@ Rehearsal on 9 December 2026 using a local browser and laptop simulation.
 | Wave and smile | Both actions were accepted and the wheels stayed stopped. | PASS |
 | Clarification | Arabic clarification displayed without sending a command. | PASS |
 | Project questions | Egyptian Arabic captions explained the simulator and reported that the price was unconfirmed. No commands were sent. | PASS |
-| Chat fallback and recovery | The same caption appeared first as Chat fallback, then as Offline example. No commands were sent. | PASS |
+| Chat fallback and recovery | The same caption appeared first as Chat fallback, then as Project Q&A. No commands were sent. | PASS |
 | Button and typed STOP | Each stopped simulated motion before the watchdog expired. | PASS |
 | Link loss | Watchdog stopped simulated wheel movement. | PASS |
 | Recovery | Heartbeat restored and wheels remained stopped. | PASS |

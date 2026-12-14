@@ -212,21 +212,30 @@ def python_cases():
     return c
 
 
+def node_case(name, group, title, command, *, needs_ajv=False):
+    if not shutil.which("node"):
+        return result(name, group, title, PENDING, "Install Node.js", [shown(command)])
+    if needs_ajv and not (ROOT / "protocols/node_modules/ajv/package.json").is_file():
+        return result(name, group, title, PENDING, "Run npm ci --prefix protocols once", [shown(command)])
+    return command_case(name, group, title, command, must=["PASS"] if needs_ajv else [])
+
+
+def browser_cases():
+    return [
+        node_case("hosted-demo", "demo", "Hosted build, simulator and speech endpoint",
+                  [PY, "-m", "pc.demo.site.check"]),
+        node_case("node-conversation", "demo", "Hands-free microphone turn taking",
+                  ["node", "--test", "pc/demo/conversation.test.mjs"]),
+    ]
+
+
 def protocol_cases():
-    cases = []
-    for name, title, args in (
-        ("node-face", "Web Serial OLED synchronization", ["--test", "pc/demo/face-link.test.mjs"]),
-        ("node-audit", "Protocol audit tests", ["--test", "protocols/audit.test.mjs"]),
-        ("node-test", "Protocol fixtures and schema", ["protocols/verify.mjs"]),
-    ):
-        command = ["node", *args]
-        if not shutil.which("node"):
-            cases.append(result(name, "protocol", title, PENDING, "Install Node.js", [shown(command)]))
-        elif name == "node-test" and not (ROOT / "protocols/node_modules/ajv/package.json").is_file():
-            cases.append(result(name, "protocol", title, PENDING, "Run npm ci --prefix protocols once", [shown(command)]))
-        else:
-            cases.append(command_case(name, "protocol", title, command, must=["PASS"] if name == "node-test" else []))
-    return cases
+    return [
+        node_case("node-face", "protocol", "Web Serial OLED synchronization",
+                  ["node", "--test", "pc/demo/face-link.test.mjs"]),
+        node_case("node-audit", "protocol", "Protocol audit tests", ["node", "--test", "protocols/audit.test.mjs"]),
+        node_case("node-test", "protocol", "Protocol fixtures and schema", ["node", "protocols/verify.mjs"], needs_ajv=True),
+    ]
 
 
 def firmware_cases():
@@ -729,7 +738,7 @@ def main(argv=None):
     meta = {"git": git_info(), "env": environment(), "started": started.strftime("%Y-%m-%d %H:%M:%S"),
             "invocation": "python pc/qa/final_round/run_final_regression.py" + (" " + " ".join(argv) if argv else "")}
     results = [checkout_case(args.allow_dirty)]
-    stages = [python_cases, protocol_cases, firmware_cases]
+    stages = [python_cases, browser_cases, protocol_cases, firmware_cases]
     if args.skip_live:
         results.append(result("live", "setup", "Live HTTP scenarios", PENDING, "Skipped via --skip-live"))
     else:

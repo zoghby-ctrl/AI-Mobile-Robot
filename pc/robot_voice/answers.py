@@ -9,13 +9,45 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 import warnings
 
 from pc.agent.chat import MAX_REPLY_CHARS, offline_fallback
+from .speech import language
+from .presentation import lookup
 
 OLLAMA_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 INSTRUCTIONS = (
-    "Answer as the ECU student robot in short, natural Egyptian Arabic, at most two sentences. "
-    "Do not claim to move or see anything. The wheel motors are disconnected. "
-    "You can converse, show animated eyes, and use the head microphone."
+    "You are the ECU student robot at Egyptian Chinese University. "
+    "Never invent a name, job, or project details. Keep answers to two short spoken sentences. "
+    "You can chat, show animated eyes and use a head microphone. "
+    "The laptop simulator demonstrates waving, smiling and stopping. "
+    "The wheel motors are disconnected. Never claim to move or see."
 )
+
+
+def fact_card(question: str) -> str:
+    if language(question) == "ar":
+        return offline_fallback(question)
+    key = " ".join(question.casefold().split()).rstrip("?.!")
+    cards = {
+        "what can the robot do": (
+            "I can answer questions and show expressions. "
+            "The laptop simulator can wave, smile and stop."
+        ),
+        "who are you": "I’m the student robot at Egyptian Chinese University.",
+        "what does the simulator demonstrate": (
+            "The simulator can wave, smile and stop. If the heartbeat drops, "
+            "the simulated wheels stop after about a second."
+        ),
+        "what does a fallback caption mean": (
+            "The local model didn’t respond in time or returned no usable answer. "
+            "You’re seeing a prepared reply from the team."
+        ),
+        "which features can this release show": (
+            "We can demonstrate waving, smiling, stopping, clarification, "
+            "offline answers and connection loss in the simulator."
+        ),
+    }
+    if "hardware" in key or "simulation" in key:
+        return "The team is assembling and testing the parts. This demo runs on a laptop."
+    return cards.get(key, "I don’t have a verified answer for that yet.")
 
 
 def cloud_credentials() -> tuple[str, str] | None:
@@ -55,15 +87,25 @@ def post_json(url: str, payload: dict, timeout: int, api_key: str | None = None)
     return json.loads(data)
 
 
-def _caption(text: str) -> str:
+def _caption(text: str, expected: str) -> str:
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Empty or invalid reply")
+    if language(text) != expected:
+        raise ValueError("Unexpected reply language")
     return " ".join(text.split())[:MAX_REPLY_CHARS]
 
 
 def get_answer(
     question: str, history: list[dict], cloud: tuple[str, str] | None, model: str | None
 ) -> tuple[str, str]:
+    prepared = lookup(question)
+    if prepared and cloud is None:
+        return "Offline fact card", prepared
+    expected = language(question)
+    instructions = INSTRUCTIONS + (
+        " Reply only in colloquial Egyptian Arabic using Arabic script."
+        if expected == "ar" else " Reply only in conversational American English."
+    )
     turns = history[-6:] + [{"role": "user", "content": question}]
     errors = (OSError, HTTPException, ValueError, KeyError, TypeError)
 
@@ -74,7 +116,7 @@ def get_answer(
                 "https://api.openai.com/v1/responses",
                 {
                     "model": cloud_model,
-                    "instructions": INSTRUCTIONS,
+                    "instructions": instructions,
                     "input": turns,
                     "max_output_tokens": 160,
                     "store": False,
@@ -89,11 +131,14 @@ def get_answer(
                 for content in item.get("content", [])
                 if isinstance(content, dict) and content.get("type") == "output_text"
             )
-            return "OpenAI", _caption(text)
+            return "OpenAI", _caption(text, expected)
         except errors as error:
             print("Cloud unavailable. Trying Ollama.", type(error).__name__)
 
     if model:
+        options = {"num_predict": 120, "temperature": 0.4}
+        if os.getenv("ECU_VOICE_CPU") == "1":
+            options.update(num_gpu=0, num_ctx=2048)
         try:
             response = post_json(
                 "http://127.0.0.1:11434/api/chat",
@@ -101,13 +146,13 @@ def get_answer(
                     "model": model,
                     "stream": False,
                     "keep_alive": "20m",
-                    "messages": [{"role": "system", "content": INSTRUCTIONS}] + turns,
-                    "options": {"num_predict": 120, "temperature": 0.4},
+                    "messages": [{"role": "system", "content": instructions}] + turns,
+                    "options": options,
                 },
                 timeout=45,
             )
-            return "Ollama", _caption(response["message"]["content"])
+            return "Ollama", _caption(response["message"]["content"], expected)
         except errors as error:
             print("Local model unavailable.", type(error).__name__)
 
-    return "Offline fact card", offline_fallback(question)
+    return "Offline fact card", fact_card(question)

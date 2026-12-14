@@ -8,7 +8,7 @@ Use a complete checkout or extracted archive and Python 3.11+. Run the [three re
 python -m pc.demo --open
 ```
 
-The page opens on [127.0.0.1:8008](http://127.0.0.1:8008/). On Windows, [Start-demo.cmd](../../Start-demo.cmd) checks the port and opens the same page. Keep the terminal running. Leave dictation and read-aloud off for offline use. Press Ctrl+C to shut down.
+The page opens on [127.0.0.1:8008](http://127.0.0.1:8008/). On Windows, [Start-demo.cmd](../../Start-demo.cmd) checks the port and opens the same page. Keep the terminal running. For local speech, use the [Windows voice setup](../../pc/robot_voice/README.md). Press Ctrl+C to shut down.
 
 ## Typed demo walkthrough
 
@@ -16,11 +16,11 @@ Use the built-in preview. Open **Request path** after a reply to inspect the rou
 
 | Step | Action | Expected observation |
 | --- | --- | --- |
-| 1 | Drag the robot, then choose **Reset view**. Send **لوّح بإيدك**. | The arm waves and the drive stays stopped. |
+| 1 | Drag the robot, then choose **Reset view**. Send **حرك يدك**. | The arm waves and the drive stays stopped. |
 | 2 | Send **ابتسم**. | A happy face appears. **Last command** reads **Smile** (`set_emotion`). |
 | 3 | Send **ما تتحركش شمال**. | The reply asks for clarification. No command is sent. |
-| 4 | Ask **المحاكي بيوضح إيه؟**. | An **Offline example** caption appears. **Smile** is still the last command. |
-| 5 | In **Guided rehearsal**, enable **Simulate chat timeout**, close the panel and repeat the question. Turn the switch off and ask again. | **Chat fallback** appears, then **Offline example**. Neither reply sends a command. |
+| 4 | Ask **المحاكي بيوضح إيه؟**. | A **Project Q&A** caption appears. **Smile** is still the last command. |
+| 5 | In **Guided rehearsal**, enable **Simulate chat timeout**, close the panel and repeat the question. Turn the switch off and ask again. | **Chat fallback** appears, then **Project Q&A**. Neither reply sends a command. |
 | 6 | Choose **Guided rehearsal** → **Rehearse link loss**. Wait for **Heartbeat lost**, then choose **Reconnect**. | Simulated speed briefly reaches 0.12 m/s and returns to zero after about one second. Reconnecting keeps the drive stopped. |
 | 7 | Prepare **لا، قف** in the chat box before starting another link-loss cycle. Press Enter as soon as movement starts. Repeat using **Stop**. | Each explicit stop takes effect before the watchdog if submitted within the first second. Wait for heartbeat loss and reconnect after each cycle. |
 

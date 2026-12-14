@@ -6,14 +6,16 @@ import time
 from pc.intent.parser import classify
 
 from .localhost import InvalidReply, LocalServiceError
-from .robot import PreviewRobot, rejected
+from .robot import EMOTIONS, PreviewRobot, rejected
 
 
 HEARTBEAT_INTERVAL = 0.25
 WATCHDOG_DEMO_SPEED = 0.12
 WATCHDOG_DEMO_TTL_MS = 1900
 TYPED_ACTIONS = {
-    "stop": {}, "gesture": {"gesture": "wave"}, "set_emotion": {"emotion": "happy"},
+    "stop": ({},),
+    "gesture": ({"gesture": "wave"}, {"gesture": "greeting"}),
+    "set_emotion": tuple({"emotion": value} for value in EMOTIONS),
 }
 
 
@@ -88,7 +90,7 @@ class DemoSession:
             }
         if kind == "command":
             action, args = intent["action"], intent["args"]
-            if isinstance(action, str) and action in TYPED_ACTIONS and args == TYPED_ACTIONS[action]:
+            if isinstance(action, str) and action in TYPED_ACTIONS and args in TYPED_ACTIONS[action]:
                 return self._run_intent(action, args, intent["reply"])
         return {
             "kind": "clarify", "text": intent["reply"] or "محتاج أمر أوضح.",
@@ -104,7 +106,7 @@ class DemoSession:
                 receipt = self._submit(action, args)
         trace.append("Received the simulator acknowledgment" if receipt["accepted"] else "Simulator rejected the command")
         return {
-            "kind": "command", "action": action,
+            "kind": "command", "action": action, "args": args,
             "text": reply if receipt["accepted"] else "المحاكي ما نفذش الأمر.",
             "trace": trace, **receipt,
         }

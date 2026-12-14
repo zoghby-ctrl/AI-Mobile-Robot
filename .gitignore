@@ -22,6 +22,7 @@ private-media/
 
 # ESP32 / PlatformIO / Arduino build outputs
 .pio/
+.wrangler/
 build/
 dist/
 *.bin

@@ -10,18 +10,32 @@ _ARABIC_FOLD = str.maketrans("إأآىؤئة", "ااايويه")
 _STOP_CORRECTION_RE = re.compile(r"^لا\s*[,،]\s*")
 _ROBOT_PREFIX = "يا روبوت "
 _ROBOT_SUFFIXES = (" يا روبوت", " يا وحش")
-_POLITE_FORMS = ("لو سمحت", "من فضلك")
+_POLITE_FORMS = ("لو سمحت", "من فضلك", "please")
 # A quoted command is being mentioned, so it must not run.
 _QUOTE_RE = re.compile(r"""["'`«»‹›‘’‚“”„]""")
 _SEQUENCE_WORD = " وبعدين "
 _VAGUE_PHRASES = {"اعمل الحركه دي"}
 
-_STOP_PHRASES = {"قف", "اقف", "وقف", "استني", "انتظر", "توقف"}
+_STOP_PHRASES = {"stop", "قف", "اقف", "وقف", "استني", "انتظر", "توقف"}
 _WAVE_PHRASES = {
-    "لوح", "لوح بايدك", "لوح بيدك", "حرك ايدك", "ارفع ايدك", "سلم بايدك",
+    "لوح", "لوح بايدك", "لوح بيدك", "حرك ايدك", "حرك يدك", "move your hand", "ارفع ايدك", "سلم بايدك",
 }
-_HAPPY_PHRASES = {"ابتسم", "اضحك"}
-_COMMAND_PHRASES = _STOP_PHRASES | _WAVE_PHRASES | _HAPPY_PHRASES
+_GREET_PHRASES = {"سلم علينا", "حي الجمهور", "say hello", "greet the audience"}
+# Each phrase has a single, fixed action. Never infer actions from Q&A scores.
+_EXPRESSIONS = {
+    "happy": (("ابتسم", "اضحك", "smile"), "تمام، هبتسم.", "Here’s a smile!"),
+    "thinking": (("فكر", "فكر شويه", "think"), "خلّيني أفكّر شوية.", "Let me think."),
+    "confused": (("استغرب", "خليك مستغرب", "look confused"), "إيه ده؟ أنا مستغرب!", "Now I’m puzzled!"),
+    "alert": (("انتبه", "ركز", "be alert"), "مركّز معاك.", "You have my attention."),
+    "sad": (("ازعل", "خليك حزين", "look sad"), "أنا زعلان دلوقتي.", "Here’s my sad face."),
+    "idle": (("ارجع لطبيعتك", "ارجع عادي", "reset your face"), "رجعت لطبيعتي.", "Back to normal."),
+}
+_FACE_PHRASES = {
+    phrase: (emotion, ar, en)
+    for emotion, (phrases, ar, en) in _EXPRESSIONS.items()
+    for phrase in phrases
+}
+_COMMAND_PHRASES = _STOP_PHRASES | _WAVE_PHRASES | _GREET_PHRASES | _FACE_PHRASES.keys()
 _QUESTION_WORDS = {
     "ينفع", "ممكن", "هل", "ازاي", "ليه", "ايه", "امتي", "فين", "مين",
 }
@@ -95,23 +109,35 @@ def classify(text: str | None) -> dict[str, Any]:
     if stop_phrase in _STOP_PHRASES:
         return {
             "kind": "command", "action": "stop", "args": {},
-            "reply": "تمام، هقف دلوقتي.",
+            "reply": "Stopped." if stop_phrase == "stop" else "تمام، هقف دلوقتي.",
         }
     if phrase in _WAVE_PHRASES:
+        reply = "حاضر، هحرّك إيدي." if phrase.startswith("حرك") else "حاضر، هلوّح بإيدي."
         return {
             "kind": "command", "action": "gesture", "args": {"gesture": "wave"},
-            "reply": "حاضر، هلوّح بإيدي.",
+            "reply": "Moving my hand!" if phrase.isascii() else reply,
         }
-    if phrase in _HAPPY_PHRASES:
+    if phrase in _GREET_PHRASES:
         return {
-            "kind": "command", "action": "set_emotion", "args": {"emotion": "happy"},
-            "reply": "تمام، هبتسم.",
+            "kind": "command", "action": "gesture", "args": {"gesture": "greeting"},
+            "reply": "Hello, everyone!" if phrase.isascii() else "أهلاً وسهلاً بيكم!",
         }
+    if phrase in _FACE_PHRASES:
+        emotion, ar, en = _FACE_PHRASES[phrase]
+        return {
+            "kind": "command", "action": "set_emotion", "args": {"emotion": emotion},
+            "reply": en if phrase.isascii() else ar,
+        }
+    if re.search("[a-z]", phrase) or re.fullmatch("[1-8]", phrase) or phrase in {
+        "الكاميرا", "كاميرا", "الكامرا", "كامرا", "كاميره", "الكاميره", "بتشوفني",
+        "قدم المشروع", "عرف نفسك", "اشرح المشروع", "ابدا العرض", "ازيك", "اهلا", "السلام عليكم",
+    }:
+        return {"kind": "chat", "action": None, "args": {}, "reply": ""}
     if len(words) < 3 or words & _CLARIFICATION_WORDS:
         return _clarify()
     return {"kind": "chat", "action": None, "args": {}, "reply": ""}
 
 
 if __name__ == "__main__":
-    for sample in ("قف", "لوّح بإيدك", "ابتسم", "ما تتحركش شمال", "ينفع تتحرك؟"):
+    for sample in ("قف", "حرك يدك", "ابتسم", "ما تتحركش شمال", "ينفع تتحرك؟"):
         print(sample, "->", classify(sample))

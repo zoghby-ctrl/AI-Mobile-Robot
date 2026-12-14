@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stdout
 import hashlib
+import json
 from io import BytesIO, StringIO
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ from unittest.mock import Mock, patch
 import wave
 
 from pc.agent.chat import offline_fallback
-from pc.robot_voice import __main__ as app, answers, controller, prepare_voice as assets
+from pc.robot_voice import __main__ as app, answers, controller, prepare_voice as assets, speech
 
 
 class Port:
@@ -67,7 +68,7 @@ class MicrophoneTest(unittest.TestCase):
 
 
 class AnswerTest(unittest.TestCase):
-    def test_default_never_uses_cloud_even_with_key(self):
+    def test_ollama_never_uses_cloud_even_with_key(self):
         with (
             patch.dict(os.environ, OPENAI_API_KEY="dummy"),
             patch.object(
@@ -76,7 +77,7 @@ class AnswerTest(unittest.TestCase):
             patch("builtins.input", side_effect=["سؤال", "/quit"]),
             redirect_stdout(StringIO()) as output,
         ):
-            app.main(["--text-only"])
+            app.main(["--text-only", "--ollama"])
         self.assertIn("Ollama: أهلاً", output.getvalue())
         self.assertEqual(post.call_count, 1)
         self.assertEqual(post.call_args.args[0], "http://127.0.0.1:11434/api/chat")
@@ -121,7 +122,7 @@ class AnswerTest(unittest.TestCase):
                 redirect_stdout(StringIO()) as output,
             ):
                 result = answers.get_answer("question", [], ("chosen", "private"), "local")
-            self.assertEqual(result, ("Offline fact card", offline_fallback("question")))
+            self.assertEqual(result, ("Offline fact card", "I don’t have a verified answer for that yet."))
             self.assertNotIn("private", output.getvalue())
             self.assertEqual(post.call_count, 2)
             self.assertNotIn("private", str(post.call_args))
@@ -154,6 +155,67 @@ class AnswerTest(unittest.TestCase):
         ):
             app.conversation(port, Mock(), whisper, None, None)
         self.assertEqual(port.written, b"BTI")
+
+
+class BilingualTest(unittest.TestCase):
+    def test_offline_language_follows_the_question(self):
+        for question, phrase in (
+            ("What does the simulator demonstrate?", "wave, smile and stop"),
+            ("What can the robot do?", "answer questions"),
+            ("المحاكي بيوضح إيه؟", "المحاكي"),
+        ):
+            backend, reply = answers.get_answer(question, [], None, None)
+            self.assertEqual(backend, "Offline fact card")
+            self.assertIn(phrase, reply)
+
+    def test_wrong_language_reply_uses_matching_fact_card(self):
+        with patch.object(answers, "post_json", return_value={"message": {"content": "أهلاً"}}):
+            backend, reply = answers.get_answer("What does the simulator demonstrate?", [], None, "local")
+        self.assertEqual(backend, "Offline fact card")
+        self.assertIn("wave, smile and stop", reply)
+
+    def test_cpu_mode_and_language_per_turn(self):
+        with (
+            patch.dict(os.environ, ECU_VOICE_CPU="1"),
+            patch.object(answers, "post_json", return_value={"message": {"content": "Hello"}}) as post,
+        ):
+            answers.get_answer("Hi", [{"role": "user", "content": "أهلا"}], None, "local")
+            payload = post.call_args.args[1]
+            self.assertIn("American English", payload["messages"][0]["content"])
+            self.assertEqual(payload["options"]["num_gpu"], 0)
+
+    def test_voice_selection_and_literal_stdin(self):
+        for text, expected in (("Hello <test>", "enUS_ZiraM"), ("أهلاً بيك", "arEG_Hoda")):
+            with (
+                patch.dict(os.environ, SystemRoot="Windows"),
+                patch.object(speech.subprocess, "CREATE_NO_WINDOW", 0, create=True),
+                patch.object(speech.subprocess, "run", return_value=Mock(
+                    returncode=0, stdout=bytes(100)
+                )) as run,
+            ):
+                data = speech.synthesize_wav(text)
+            request = json.loads(run.call_args.kwargs["input"])
+            self.assertTrue(request["voice"].endswith(expected))
+            self.assertEqual(request["text"], text)
+            self.assertNotIn(text, " ".join(run.call_args.args[0]))
+            with wave.open(BytesIO(data)) as wav:
+                self.assertEqual(wav.getparams()[:4], (1, 2, 22050, 50))
+
+    def test_stage_questions_skip_model(self):
+        with patch.object(answers, "post_json") as post:
+            for number, (prompt, reply) in enumerate(app.CARDS, 1):
+                for question in (str(number), prompt):
+                    self.assertEqual(answers.get_answer(question, [], None, "local"),
+                                     ("Offline fact card", reply))
+            post.assert_not_called()
+
+    def test_microphone_language(self):
+        whisper = Mock()
+        whisper.transcribe.return_value = ([Mock(text="hello")], None)
+        with patch.object(app, "capture_microphone"):
+            for choice, expected in (("auto", None), ("en", "en"), ("ar", "ar")):
+                app.listen(Mock(), whisper, choice)
+                self.assertEqual(whisper.transcribe.call_args.kwargs["language"], expected)
 
 
 class SetupTest(unittest.TestCase):

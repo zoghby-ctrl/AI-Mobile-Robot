@@ -13,19 +13,12 @@ if not exist "%PY%" (
 if errorlevel 1 goto failed
 "%PY%" -m pc.robot_voice.prepare_voice
 if errorlevel 1 goto failed
-ollama pull qwen3:4b-instruct-2507-q4_K_M
-if errorlevel 1 goto ollama_failed
+"%PY%" -m pc.robot_voice.cache_answers
+if errorlevel 1 goto failed
 echo Ready. Connect the controller and run Talk-to-robot.cmd.
 popd
 pause
 exit /b 0
-
-:ollama_failed
-echo Speech is ready. Start Ollama and rerun setup for model replies.
-echo For a local test without Ollama use Talk-to-robot.cmd --typed --facts
-popd
-pause
-exit /b 1
 
 :failed
 echo Setup stopped. Check Python 3.12, internet access and free space, then rerun.

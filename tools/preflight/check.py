@@ -8,6 +8,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED = (
     "pc/demo/__main__.py", "pc/demo/interaction.py", "pc/demo/localhost.py",
+    "pc/demo/web/conversation.mjs", "pc/demo/web/listen-worklet.js",
+    "pc/demo/voice.py", "pc/demo/web/voice.mjs", "pc/robot_voice/knowledge.py",
+    "pc/robot_voice/search.py", "pc/robot_voice/speech.py", "pc/robot_voice/prepare_voice.py",
+    "pc/robot_voice/presentation.py",
     "pc/demo/robot.py", "pc/demo/session.py", "pc/intent/parser.py", "pc/agent/chat.py",
     "pc/demo/web/index.html", "pc/demo/web/demo.css", "pc/demo/web/demo.js",
     "pc/demo/web/face-link.mjs", "pc/demo/web/studio.mjs", "pc/demo/web/robot.mesh.gz",

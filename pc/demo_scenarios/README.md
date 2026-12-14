@@ -14,9 +14,9 @@ The command loads [scenarios.json](scenarios.json), checks every step against th
 | `smile` | The face becomes happy and the wheels stay stopped. |
 | `explicit-stop` | Start the link-loss rehearsal, then type **لا، قف**. The preview stops immediately, with one STOP command on the typed step. |
 | `negated-motion` | **ما تتحركش شمال** asks for clarification and sends zero commands. |
-| `project-question` | **المحاكي بيوضح إيه؟** receives the Egyptian Arabic offline example caption. |
+| `project-question` | **المحاكي بيوضح إيه؟** receives the Egyptian Arabic project answer. |
 | `unknown-question` | A question about the price receives the unconfirmed-information caption. |
-| `chat-timeout-recovery` | Enable the simulated chat timeout for the question, then ask again with it disabled. The same caption appears first as **CHAT FALLBACK**, then as **OFFLINE EXAMPLE**. Both steps send zero commands. |
+| `chat-timeout-recovery` | Enable the simulated chat timeout for the question, then ask again with it disabled. The same caption appears first as **CHAT FALLBACK**, then as **PROJECT Q&A**. Both steps send zero commands. |
 | `link-loss-recovery` | The preview moves briefly, stops when the heartbeat expires, and stays stopped after reconnect. Only the first step sends a command. |
 
 ## Load and use the fixtures

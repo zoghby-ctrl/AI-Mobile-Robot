@@ -89,7 +89,7 @@ def test_only_commands_reach_the_robot(phrase, expected):
     if expected["kind"] != "command":
         assert robot.messages == []
         return
-    assert TYPED_ACTIONS[expected["action"]] == expected["args"]
+    assert expected["args"] in TYPED_ACTIONS[expected["action"]]
     [message] = robot.messages
     assert message["action"] == expected["action"]
     assert expected["args"].items() <= message.items()

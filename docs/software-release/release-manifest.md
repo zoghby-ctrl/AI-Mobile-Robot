@@ -35,7 +35,7 @@ Expect **13 tests OK**, **8 scenarios verified** and **6/6 black-box checks pass
 | [Protocol checks](../../protocols/README.md) | Node 24.18.0 tested. Run `npm ci --prefix protocols --no-audit --ignore-scripts` before `npm test --prefix protocols`. |
 | [Face and drive checks](../../firmware/main-controller/expressions/README.md) | CMake 4.3.0-rc2 and MSVC 19.38 tested. Build with C++17, then use CTest to export a local sheet. |
 | [Vision](../../pc/vision/README.md) | Synthetic input works offline. Install OpenCV for optional camera, clip and image processing checks. |
-| [Optional voice](../../pc/robot_voice/README.md) | 64-bit Python 3.12 on Windows for the voice launcher. Download Whisper and Piper during setup. Local model replies require Ollama and an installed model. |
+| [Optional voice](../../pc/robot_voice/README.md) | 64-bit Python 3.12 on Windows for the voice launcher. Set up Whisper and Windows US English and Egyptian Arabic voices. Local model replies require Ollama and an installed model. |
 | [Firmware](../../firmware/README.md) | Arduino CLI 1.6.0, Espressif ESP32 core 2.0.17 and U8g2 2.36.19 for the two board sketches. |
 
 ## Fixture directories

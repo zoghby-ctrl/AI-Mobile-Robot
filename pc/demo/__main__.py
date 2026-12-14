@@ -7,6 +7,10 @@ import json
 from pathlib import Path
 import webbrowser
 
+from pc.robot_voice import search
+from pc.robot_voice.prepare_voice import DEFAULT
+
+from .voice import MAX_PCM_BYTES, Voice
 from .interaction import Chat
 from .localhost import LocalServiceError
 from .robot import LoopbackRobot, PreviewRobot
@@ -16,8 +20,12 @@ from .session import DemoSession
 STATIC = Path(__file__).with_name("web")
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
+    "/mark.svg": ("mark.svg", "image/svg+xml"),
     "/demo.css": ("demo.css", "text/css; charset=utf-8"),
     "/demo.js": ("demo.js", "application/javascript; charset=utf-8"),
+    "/listen-worklet.js": ("listen-worklet.js", "application/javascript; charset=utf-8"),
+    "/conversation.mjs": ("conversation.mjs", "application/javascript; charset=utf-8"),
+    "/voice.mjs": ("voice.mjs", "application/javascript; charset=utf-8"),
     "/face-link.mjs": ("face-link.mjs", "application/javascript; charset=utf-8"),
     "/studio.mjs": ("studio.mjs", "application/javascript; charset=utf-8"),
     "/robot.mesh": ("robot.mesh.gz", "application/octet-stream"),
@@ -80,7 +88,8 @@ def rehearse_wav(demo, input_path, output_path):
 
 
 class DemoHandler(BaseHTTPRequestHandler):
-    def __init__(self, *args, demo, **kwargs):
+    def __init__(self, *args, demo, voice=None, **kwargs):
+        self.voice = voice or Voice()
         self.demo = demo
         super().__init__(*args, **kwargs)
 
@@ -98,7 +107,10 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass  # The user stopped playback or cancelled transcription.
 
     def _json(self, code, data):
         self._send(code, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
@@ -120,6 +132,8 @@ class DemoHandler(BaseHTTPRequestHandler):
             self._send(200, data, content_type, compressed=filename.endswith(".gz"))
         elif self.path == "/favicon.ico":
             self._send(204, b"", "image/x-icon")
+        elif self.path == "/api/voice":
+            self._json(200, self.voice.options())
         elif self.path == "/api/status":
             self._json(200, self.demo.status())
         else:
@@ -140,6 +154,33 @@ class DemoHandler(BaseHTTPRequestHandler):
             raise ValueError("Expected a JSON object.")
         return data
 
+    def _transcribe(self):
+        if self.headers.get_content_type() != "application/octet-stream":
+            raise ValueError("Expected raw 16-bit audio.")
+        length = int(self.headers.get("Content-Length", "0"))
+        self.connection.settimeout(3)
+        if not 0 < length <= MAX_PCM_BYTES or length % 2:
+            # Drain a slightly oversized clip before sending an error. Otherwise
+            # Windows may reset a connection with unread incoming bytes.
+            if 0 < length <= MAX_PCM_BYTES + 4096:
+                try:
+                    self.rfile.read(length)
+                except OSError:
+                    pass
+            raise ValueError("Invalid audio length.")
+        try:
+            clip = self.rfile.read(length)
+        except OSError as exc:
+            raise ValueError("Could not read audio.") from exc
+        if len(clip) != length:
+            raise ValueError("Incomplete audio.")
+        text = self.voice.transcribe(
+            clip, self.headers.get("X-Speech-Language"), self.headers.get("X-Prompt-Group", "actions")
+        )
+        if len(text) > MAX_TEXT_LENGTH:
+            raise ValueError("Transcript too long. Try a shorter phrase.")
+        return {"text": text}
+
     def do_POST(self):
         origin = self.headers.get("Origin")
         if not self._allowed_host() or (origin and origin != "http://" + self.headers["Host"]):
@@ -147,7 +188,13 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if self.path == "/api/transcribe":
+                self._json(200, self._transcribe())
+                return
             data = self._read_json()
+            if self.path == "/api/speech":
+                self._send(200, self.voice.audio(data.get("id")), "audio/wav")
+                return
             if self.path == "/api/ask":
                 text = data.get("text")
                 timeout = data.get("simulate_timeout", False)
@@ -156,6 +203,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                 if type(timeout) is not bool:
                     raise ValueError("simulate_timeout must be true or false.")
                 result = self.demo.ask(text.strip(), simulate_timeout=timeout, history=read_history(data))
+                if result.get("kind") == "chat":
+                    from pc.robot_voice.knowledge import FACTS, ARABIC
+                    if result["text"] in (FACTS["camera"].answer, ARABIC["camera"][1]):
+                        result["topic"] = "camera"
+                if self.voice.playback:
+                    result["speech_id"] = self.voice.remember(result["text"])
             elif self.path == "/api/stop":
                 result = self.demo.stop()
             elif self.path == "/api/link-loss":
@@ -197,7 +250,9 @@ def main():
 
     try:
         robot = LoopbackRobot(args.simulator_port) if args.simulator_port is not None else PreviewRobot()
-        demo = DemoSession(robot, Chat(args.ollama_model, args.ollama_port))
+        voice = Voice()
+        lookup = search.load(DEFAULT) if (DEFAULT / "minilm").is_dir() else search.answer
+        demo = DemoSession(robot, Chat(args.ollama_model, args.ollama_port, lookup=lookup))
         if args.wav_input:
             demo.start()
             try:
@@ -205,7 +260,7 @@ def main():
             finally:
                 demo.close()
             return
-        with ThreadingHTTPServer(("127.0.0.1", args.port), partial(DemoHandler, demo=demo)) as server:
+        with ThreadingHTTPServer(("127.0.0.1", args.port), partial(DemoHandler, demo=demo, voice=voice)) as server:
             demo.start()
             try:
                 url = f"http://127.0.0.1:{server.server_port}"

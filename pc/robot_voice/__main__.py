@@ -2,7 +2,7 @@
 
 import argparse
 from contextlib import ExitStack
-from io import BytesIO
+from functools import partial
 from pathlib import Path
 import sys
 import time
@@ -10,7 +10,10 @@ import wave
 
 from .answers import OLLAMA_MODEL, cloud_credentials, get_answer
 from .controller import capture_microphone, open_serial_port
-from .prepare_voice import DEFAULT, VOICE, prepare
+from .prepare_voice import DEFAULT, prepare
+from .speech import synthesize_wav
+from .presentation import CARDS
+from . import search
 
 
 def parse_arguments(argv=None):
@@ -21,9 +24,12 @@ def parse_arguments(argv=None):
         "--typed", action="store_true", help="Use keyboard input and spoken replies"
     )
     inputs.add_argument("--text-only", action="store_true", help="Use keyboard and captions only")
-    parser.add_argument("--assets", type=Path, default=DEFAULT, help="Whisper and Piper directory")
-    parser.add_argument("--model", default=OLLAMA_MODEL, help="Installed Ollama model tag")
+    parser.add_argument("--mic-language", choices=("auto", "en", "ar"), default="auto",
+                        help="Detect speech automatically or lock Whisper to English or Arabic")
+    parser.add_argument("--assets", type=Path, default=DEFAULT, help="Local speech model directory")
+    parser.add_argument("--model", help="Use open chat with this installed Ollama model")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--ollama", action="store_true", help="Opt into open-ended local chat")
     modes.add_argument(
         "--cloud", action="store_true", help="Send text to OpenAI before trying Ollama"
     )
@@ -36,12 +42,10 @@ def parse_arguments(argv=None):
 def load_speech(assets: Path, typed: bool):
     if sys.platform != "win32":
         raise RuntimeError("Playback requires Windows. Use --text-only for captions.")
-    prepare(assets, check=True, typed=typed)
-    from piper_tts import PiperVoice
-
-    voice = PiperVoice.load(str(assets / "piper" / f"{VOICE}.onnx"))
+    voice = partial(synthesize_wav, assets=assets)
     if typed:
         return voice, None
+    prepare(assets, check=True, group_only="whisper")
     from faster_whisper import WhisperModel
 
     whisper = WhisperModel(
@@ -50,7 +54,7 @@ def load_speech(assets: Path, typed: bool):
     return voice, whisper
 
 
-def listen(port, whisper) -> str:
+def listen(port, whisper, mic_language="auto") -> str:
     print("Speak now.", flush=True)
     try:
         clip = capture_microphone(port)
@@ -59,7 +63,8 @@ def listen(port, whisper) -> str:
         return ""
     port.write(b"T")
     segments, _ = whisper.transcribe(
-        clip, language="ar", vad_filter=True, beam_size=3, condition_on_previous_text=False
+        clip, language=None if mic_language == "auto" else mic_language,
+        vad_filter=True, beam_size=3, condition_on_previous_text=False
     )
     question = " ".join(segment.text.strip() for segment in segments).strip()
     if not question:
@@ -70,17 +75,23 @@ def listen(port, whisper) -> str:
 def speak(voice, reply: str, port) -> None:
     import winsound
 
-    wav = BytesIO()
-    with wave.open(wav, "wb") as output:
-        voice.synthesize_wav(reply, output)
+    try:
+        wav = voice(reply)
+    except RuntimeError as error:
+        print(f"{error} Keeping the caption on screen.")
+        return
     if port:
         port.write(b"S")
-    winsound.PlaySound(wav.getvalue(), winsound.SND_MEMORY | winsound.SND_NODEFAULT)
+    winsound.PlaySound(wav, winsound.SND_MEMORY | winsound.SND_NODEFAULT)
 
 
-def conversation(port, voice, whisper, cloud, model) -> None:
+def conversation(port, voice, whisper, cloud, model, mic_language="auto", project_search=None) -> None:
     history = []
     prompt = "Press Enter to speak for five seconds: " if whisper else "Question: "
+    if voice and not whisper:
+        for index, (question, _) in enumerate(CARDS, 1):
+            print(f"  {index}. {question}")
+        print("Choose a number or type a question.")
     print("Ready. Type /quit to exit.")
     try:
         while True:
@@ -88,7 +99,7 @@ def conversation(port, voice, whisper, cloud, model) -> None:
             if entry == "/quit":
                 return
             if whisper:
-                question = listen(port, whisper)
+                question = listen(port, whisper, mic_language)
                 if not question:
                     port.write(b"I")
                     continue
@@ -100,15 +111,19 @@ def conversation(port, voice, whisper, cloud, model) -> None:
                     port.write(b"T")
 
             print("You:", question)
-            backend, reply = get_answer(question, history, cloud, model)
+            if project_search is not None:
+                backend, reply = project_search(question)
+            else:
+                backend, reply = get_answer(question, history, cloud, model)
             print(f"{backend}: {reply}")
-            history = (
-                history
-                + [
-                    {"role": "user", "content": question},
-                    {"role": "assistant", "content": reply},
-                ]
-            )[-6:]
+            if project_search is None:
+                history = (
+                    history
+                    + [
+                        {"role": "user", "content": question},
+                        {"role": "assistant", "content": reply},
+                    ]
+                )[-6:]
             if voice:
                 speak(voice, reply, port)
             if port:
@@ -122,12 +137,17 @@ def main(argv=None) -> None:
     args = parse_arguments(argv)
     cloud = cloud_credentials() if args.cloud else None
     voice, whisper = (None, None) if args.text_only else load_speech(args.assets, args.typed)
+    model = None if args.facts else (args.model or OLLAMA_MODEL)
+    project_search = None
+    if not (args.ollama or args.model or args.cloud or args.facts):
+        print("Offline project Q&A. Loading local search...", flush=True)
+        project_search = search.load(args.assets)
     with ExitStack() as stack:
         port = None
         if whisper or args.port:
             port = stack.enter_context(open_serial_port(args.port))
             time.sleep(2)  # The DevKit resets on open.
-        conversation(port, voice, whisper, cloud, None if args.facts else args.model)
+        conversation(port, voice, whisper, cloud, model, args.mic_language, project_search)
 
 
 if __name__ == "__main__":

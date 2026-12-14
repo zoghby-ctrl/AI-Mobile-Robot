@@ -1,5 +1,8 @@
 # Tested together on 64-bit CPython 3.12 for Windows.
 faster-whisper==1.2.1
 av==18.1.1
-piper-tts==1.9.0
 pyserial==3.5
+kokoro-onnx==0.6.1
+tokenizers==0.23.3
+onnxruntime==1.32.0
+numpy==2.5.5

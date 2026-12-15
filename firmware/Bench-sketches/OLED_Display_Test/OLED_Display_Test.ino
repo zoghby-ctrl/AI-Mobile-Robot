@@ -2,7 +2,7 @@
 #include <SPI.h>
 #include <U8g2lib.h>
 
-// Same SPI wiring as RobotController. GPIO4 is the microphone clock.
+// Same SPI wiring as RobotDirect. GPIO4 is the microphone clock.
 constexpr uint8_t OLED_CS = 27;
 constexpr uint8_t OLED_DC = 26;
 constexpr uint8_t OLED_RST = 25;

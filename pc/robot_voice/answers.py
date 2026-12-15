@@ -18,7 +18,11 @@ INSTRUCTIONS = (
     "Never invent a name, job, or project details. Keep answers to two short spoken sentences. "
     "You can chat, show animated eyes and use a head microphone. "
     "The laptop simulator demonstrates waving, smiling and stopping. "
-    "The wheel motors are disconnected. Never claim to move or see."
+    "The wheel motors are disconnected. Never claim to move or see. "
+    "This stationary build uses one ESP32-WROOM for the OLED, digital microphone, "
+    "range sensor and four manual servo checks. The laptop handles AI and sound. "
+    "Use a friendly, calm tone. No sarcasm, emoji, markup or stage directions. "
+    "If asked for undocumented specifications or test results, say they are unverified."
 )
 
 
@@ -95,15 +99,23 @@ def _caption(text: str, expected: str) -> str:
     return " ".join(text.split())[:MAX_REPLY_CHARS]
 
 
+def model_options() -> dict:
+    options = {"num_predict": 100, "temperature": 0.25, "num_ctx": 4096}
+    if os.getenv("ECU_VOICE_CPU") == "1":
+        options.update(num_gpu=0, num_ctx=768, num_batch=32, num_thread=4, use_mmap=True)
+    return options
+
+
 def get_answer(
-    question: str, history: list[dict], cloud: tuple[str, str] | None, model: str | None
+    question: str, history: list[dict], cloud: tuple[str, str] | None, model: str | None,
+    *, port: int = 11434, timeout: int = 45
 ) -> tuple[str, str]:
     prepared = lookup(question)
     if prepared and cloud is None:
         return "Offline fact card", prepared
     expected = language(question)
     instructions = INSTRUCTIONS + (
-        " Reply only in colloquial Egyptian Arabic using Arabic script."
+        " Reply only in colloquial Egyptian Arabic using Arabic script. اتكلم بالمصري ببساطة ومن غير تريقة."
         if expected == "ar" else " Reply only in conversational American English."
     )
     turns = history[-6:] + [{"role": "user", "content": question}]
@@ -136,20 +148,20 @@ def get_answer(
             print("Cloud unavailable. Trying Ollama.", type(error).__name__)
 
     if model:
-        options = {"num_predict": 120, "temperature": 0.4}
-        if os.getenv("ECU_VOICE_CPU") == "1":
-            options.update(num_gpu=0, num_ctx=2048)
         try:
             response = post_json(
-                "http://127.0.0.1:11434/api/chat",
+                f"http://127.0.0.1:{port}/api/chat",
                 {
                     "model": model,
                     "stream": False,
-                    "keep_alive": "20m",
-                    "messages": [{"role": "system", "content": instructions}] + turns,
-                    "options": options,
+                    "keep_alive": "2m" if os.getenv("ECU_VOICE_CPU") == "1" else "20m",
+                    "messages": [{"role": "system", "content": instructions}] + (
+                        turns[-3:] if os.getenv("ECU_VOICE_CPU") == "1" else turns
+                    ),
+                    "options": model_options(),
+                    **({"think": False} if model == OLLAMA_MODEL else {}),
                 },
-                timeout=45,
+                timeout=timeout,
             )
             return "Ollama", _caption(response["message"]["content"], expected)
         except errors as error:

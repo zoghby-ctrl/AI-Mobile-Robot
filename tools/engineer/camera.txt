@@ -1,0 +1,34 @@
+ECU ROBOT LAB    /    OWNER COPY    /    ESP32-CAM
+
+This unit runs independently. It has its own local Wi-Fi network.
+Confirm an AI Thinker ESP32-CAM with PSRAM and at least 4 MB flash.
+Keep all six files inside RobotCamera together. Open RobotCamera.ino.
+There is no need to paste the .cpp or .h files into the editor.
+
+01   Arduino IDE
+Install esp32 by Espressif Systems 2.0.17. Select AI Thinker ESP32-CAM.
+Keep the custom partitions.csv in the sketch folder. Select the camera port.
+
+02   Upload with an external USB-to-UART adapter
+Switch power off for wiring. Verify labels and the adapter's 3.3 V UART logic.
+Use a regulated 5 V supply rated for the board and Wi-Fi peaks to the CAM's
+5V and GND pins. Leave adapter VCC open. Join adapter GND to board GND.
+Adapter TX -> U0R (RX), adapter RX <- U0T (TX). Never use 5 V UART signals.
+Ground IO0, reset, upload. Power off, remove the IO0 strap, then restart.
+If using a dedicated USB programmer base, follow its reset/boot instructions
+and use only its specified power arrangement. Never parallel supplies.
+
+03   Check on the bench
+Open Serial Monitor at 115200. Reset and wait for Camera Ready!
+Send uppercase P to reveal this unit's private network password.
+Join ECU-RobotCam-XXXXXX. Open http://192.168.4.1/ and choose Start Stream.
+Direct video is at http://192.168.4.1:81/stream
+Single JPEG is at http://192.168.4.1/capture
+Keep credentials and video private. This access point has no internet uplink.
+No signal wire goes to the ESP32-WROOM controller. Budget the camera power
+separately if you later share a supply. Recheck voltage while streaming.
+
+Check the ribbon connector with power off if camera initialization fails.
+This firmware is built from Espressif's CameraWebServer with the original
+license included. Board documentation and boot mode reference
+https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/boot-mode-selection.html

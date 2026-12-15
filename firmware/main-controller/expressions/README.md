@@ -38,4 +38,4 @@ The top rows show **IDLE**, **HAPPY**, **THINKING**, **CONFUSED**, **ALERT** and
 
 The last 55 frames show WAVE (25) and GREETING (30) with a happy face. Inspect `gesture_timeline.txt` for the symbolic servo targets. Both gestures should end at NEUTRAL. To check the CTest export, run `python pc/gesture_check/check_timeline.py build/test_out/gesture_timeline.txt`.
 
-The [ESP32 controller](../../Board-sketches/RobotController/) uses its own conversation animations. These host previews do not drive servos or establish real travel limits.
+The [ESP32 controller](../../Board-sketches/RobotDirect/) uses its own conversation animations. These host previews do not drive servos or establish real travel limits.

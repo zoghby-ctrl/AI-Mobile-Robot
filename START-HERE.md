@@ -1,25 +1,23 @@
-# Engineer handoff
+# RobotDirect engineer handoff
 
-Extract the whole archive first. Keep the sketch folders, Python packages, CAD and browser assets together. Start with the laptop. The current physical build is stationary and the wheel motors remain disconnected.
+Use the [wiring and checkout PDF](firmware/main-controller/ECU-Wiring-Direct.pdf) with [RobotDirect.ino](firmware/Board-sketches/RobotDirect/RobotDirect.ino). The main board needs just this one sketch. It contains the display frames and drives all four servo signals directly. Leave the wheel motors disconnected.
 
-## 1. Confirm the laptop demo
+## Assemble and check the main board
 
-Use Python 3.11+ and double-click [Start-demo.cmd](Start-demo.cmd) on Windows, or run `python -m pc.demo --open` from the project root. If the port is busy, add `--port 8010`. Select **حرك يدك** and **ابتسم**. Run **Guided rehearsal** → **Rehearse link loss**, wait for a stop and reconnect. Confirm speed stays zero. The [walkthrough and recovery guide](docs/software-release/README.md) includes the expected states.
+1. Confirm a classic 38-pin ESP32-WROOM DevKit with GPIO16 and GPIO17 available. Check the [pin map and power paths](firmware/main-controller/README.md). Start with servo power disconnected.
+2. Follow the [Arduino build instructions](firmware/README.md). Use SPI unless the actual SSD1309 panel is configured for I²C. Check the face, distance and microphone readings at 115200 baud.
+3. Support the joints and test one unloaded servo at a time. Record rail voltages under load, travel, direction, clearance and temperature. The [mechanical notes](mechanical/README.md) explain the 37-piece build and earlier 55-piece quote.
+4. Close Serial Monitor. Choose one USB client at a time. The [browser](pc/demo/README.md) uses the laptop mic and can mirror face states. The [voice console](pc/robot_voice/README.md) uses the robot mic.
 
-## 2. Match the parts to this revision
+## Connect the laptop
 
-- Use the [current print manifest](mechanical/3D-Print-Set/PRINT-ORDER.csv) and [fit checklist](mechanical/README.md). The 22 STL files total 55 pieces with duplicate rails and spacers. Confirm quantities against the actual boards.
-- Compare the square speaker and P05/P08 parts with the [assembly](mechanical/cad/Robot-assembly.blend). Older round-speaker exports are archived separately.
-- Identify the OLED interface and both USB ports before flashing. Review the [pin map and bench checks](firmware/README.md). Keep the camera and DevKit sketches separate.
+After [Windows voice setup](pc/robot_voice/README.md), install Ollama and run `ollama pull qwen3:4b-instruct-2507-q4_K_M` once. Set Windows playback to the connected amplifier. From the project root run `.\Start-Robot-USB.cmd --port COM5` with the actual DevKit port. Speak after each prompt. Ctrl+C stops the session. Three empty or failed clips also end it.
 
-## 3. Test each interface
+For a laptop-only rehearsal use [Start-Instruct.cmd](Start-Instruct.cmd) on port 8011. Project prompts use reviewed answers. Open questions use local Qwen Instruct and can contain mistakes. Model replies never control servos.
 
-| Component | Procedure | Evidence to record |
-| --- | --- | --- |
-| ESP32-WROOM DevKit | [RobotController](firmware/Board-sketches/RobotController/) with the matching OLED configuration | Idle face, range and microphone status, chosen wiring |
-| ESP32-CAM | [RobotCamera](firmware/Board-sketches/RobotCamera/) on the AI Thinker target | Local stream opens. Keep device credentials private. |
-| Browser to OLED | Close Serial Monitor. Use [Settings → Connect OLED via USB](pc/demo/README.md#optional-oled-over-usb) in a Web Serial browser. | OLED returns to idle after disconnect |
-| Speech | Disconnect browser USB. Follow the [voice setup](pc/robot_voice/README.md) and begin with `--typed --facts`. | Test the Windows speaker first, then a complete microphone turn. |
-| Servos | Use the [component diagnostics](firmware/README.md#component-diagnostics) with unloaded joints before assembly. | Record centre, travel, clearance and supply measurements per channel. |
+## Package for the workshop
 
-Only one application can own the DevKit serial port at a time. Restore RobotController after a diagnostic upload. The laptop [verification record](docs/software-release/qa-verification-record.md) covers builds, simulated behavior and fixtures. Record physical observations separately, including board revision, power configuration, failures and any changes made on the bench.
+Run `python tools/engineer/kit.py` from the repository root with Python 3.11 or later. It uses the checked-in sketch and PDF directly. The optional [PDF source](tools/engineer/guide.py) needs ReportLab and Windows Segoe UI and Consolas fonts only when editing the guide.
+
+- Send **build/handoff/ECU-Engineer-Direct.zip** to the engineer. It includes the wiring guide, one uploadable sketch, and an optional Windows mic check and voice client. See [laptop setup](tools/engineer/voice.txt). Model weights are installed separately.
+- Keep **build/handoff/ECU-ESP32-CAM-Only.zip** for the camera owner. Follow the [independent camera guide](firmware/camera-node/README.md). Keep all six camera files together.

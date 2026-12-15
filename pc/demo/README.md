@@ -34,7 +34,7 @@ python pc/qa/blackbox_check.py --use-fixture
 
 ## Optional OLED over USB
 
-1. Use a DevKit running [RobotController](../../firmware/Board-sketches/RobotController/RobotController.ino). Close Serial Monitor and the [laptop voice controller](../robot_voice/README.md) to release the serial port.
+1. Use a DevKit running [RobotDirect](../../firmware/Board-sketches/RobotDirect/RobotDirect.ino). Close Serial Monitor and the [laptop voice controller](../robot_voice/README.md) to release the serial port.
 2. In a browser with Web Serial enabled, open **Settings**, click **Connect OLED via USB** and choose the DevKit port. The button stays hidden in browsers without Web Serial. The demo waits two seconds for the board to restart.
 3. Send a question or use dictation. After connection the browser writes single ASCII bytes at 115200 baud. `I` means idle, `L` listening, `T` thinking and `S` speaking. A fast offline answer can finish before a thinking frame is visible. Only speech playback triggers `S`. The browser sends no microphone requests, servo commands, wheel commands or conversation text over USB.
 4. Choose **Disconnect OLED** before switching applications. This requests idle and releases the port. After cable loss, reconnect explicitly.

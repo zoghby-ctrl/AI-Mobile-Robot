@@ -223,7 +223,7 @@ clear.addEventListener("click", () => {
 function displayLinkState(state) {
   const notes = {
     idle: "Optional · DevKit face only",
-    choosing: "Select the RobotController port.",
+    choosing: "Select the RobotDirect port.",
     starting: "Waiting for the DevKit…",
     connected: "OLED linked · Face only",
     closing: "Releasing USB port…",
@@ -379,7 +379,7 @@ function resultPresentation(result) {
   }
   if (result.backend === "ollama") {
     return {
-      label: `LOCAL AI · ${result.latency_ms} ms`,
+      label: `${result.model === "qwen3:4b-instruct-2507-q4_K_M" ? "QWEN INSTRUCT" : "LOCAL AI"} · ${result.latency_ms} ms`,
       route: "Question to local AI",
       result: "Model replied",
     };

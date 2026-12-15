@@ -1,35 +1,36 @@
-# ESP32-WROOM main controller
+# RobotDirect · main ESP32-WROOM
 
-Flash [RobotController](../Board-sketches/RobotController/) using the [board build guide](../README.md). The sketch drives a 128 × 64 face, reports range and microphone levels, streams short microphone clips over USB and supports manual servo checks. It starts with every PCA9685 channel disabled.
+Use the [single Arduino sketch](../Board-sketches/RobotDirect/RobotDirect.ino) and [wiring PDF](ECU-Wiring-Direct.pdf). GPIO numbers refer to a classic 38-pin WROOM DevKit. Check labels before wiring. Leave wheel motors disconnected.
 
-## Handoff wiring
+## Power and signals
 
-Confirm the actual board markings and power arrangements before connecting parts. These are the pin assignments for the classic 38-pin DevKit.
+Power down for wiring. Use a protected source with a correctly rated fuse and switch, with both buck inputs in parallel. Check module ratings and polarity. Measure each output before attaching loads. Join grounds and keep positive rails separate.
 
-| Component | Connections |
+| Device | Wiring |
 | --- | --- |
-| SSD1309, SPI default | CLK/D0 18 · MOSI/D1 23 · CS 27 · DC 26 · RESET 25 |
-| SSD1309, optional I²C | SDA 21 · SCL 22 · RESET 25 if exposed · address `0x3C` or `0x3D` |
-| PCA9685 | SDA 21 · SCL 22 · logic VCC 3V3 · address `0x40` |
-| INMP441 | VDD 3V3 · SCK 4 · WS 19 · SD 35 · L/R grounded for the left channel |
-| HC-SR04 | VCC 5 V · TRIG 14 · ECHO through 1 kΩ to GPIO34, with 2 kΩ from GPIO34 to ground |
+| DevKit | USB data and power from the laptop. Leave VIN/5V open. |
+| Four MG90S servos | Large buck dedicated to servo power. Confirm the actual voltage and peak current requirements. Use 4.8 V for confirmed Tower Pro MG90S. Return current directly to the distribution block. Provide a physical power cut-off. |
+| Small LM2596 | Regulated 5.0 V to HC-SR04 and one amplifier. Measure under load. |
+| SSD1309 SPI default | Verified 3.3 V panel, GND, D0/CLK 18, D1/MOSI 23, CS 27, DC 26, reset 25 |
+| SSD1309 I²C alternative | Set `ROBOT_OLED_I2C` to 1. 3V3, GND, SDA 21, SCL 22, reset 25 if exposed. Pull-ups to 3V3. Address 0x3C or 0x3D. |
+| INMP441 | VDD 3V3, GND and L/R grounded, SCK 4, WS 19, SD 35 |
+| HC-SR04 | 5 V, GND, TRIG 14. ECHO through 2.2 kΩ to GPIO34, then 3.3 kΩ from GPIO34 to ground. Use 1% resistors and verify the junction before connecting. Never apply 5 V directly. |
+| PAM8403 | Laptop left analogue audio to L input and sleeve to audio ground. Enable mono. One 4 Ω / 3 W speaker across L+ and L−. Neither speaker lead goes to ground. For Bluetooth use a verified XH-A158 instead. |
 
-Use common ground, verify the OLED’s 3.3 V supply and pin order, and keep the servo V+ rail separate from the logic rail. The panel determines the physical eye colour. The laptop sends audio to its playback device, independently of this sketch.
+## Component diagnostics
 
-## USB commands
+Check servo signal compatibility with 3.3 V and use 10 kΩ signal pull-downs. Support the joints, remove horns and check pulses before applying servo power. Use **115200 baud, 8N1, Newline**. Left and right refer to the robot.
 
-Use a single ASCII byte per command at **115200 baud, 8N1**. Commands are case sensitive. Only send the listed bytes. Free-form text can contain servo commands.
+| Joint | GPIO | Centre |
+| --- | --- | --- |
+| Pan | 16 | `@0c` |
+| Tilt | 17 | `@1c` |
+| Left shoulder | 32 | `@2c` |
+| Right shoulder | 33 | `@3c` |
 
-| Bytes | Action |
-| --- | --- |
-| `I` · `L` · `T` · `S` | Idle, listen, think, speak. A non-idle face returns to idle after two minutes without a new face selection. |
-| `A` · `D` | Cycle the four animations until a face is selected, or toggle the range overlay |
-| `B` | Send one binary microphone frame to the voice console |
-| `0` · `1` · `2` · `3` | Select pan, tilt, left shoulder or right shoulder |
-| `c` · `l` · `r` | Centre or trim the selected servo at 1,500, 1,450 or 1,550 µs respectively |
-| `x` · `!` | Release the selected servo or all four channels |
+Each check selects one joint for about 1.5 seconds at 50 Hz. Suffixes `l`, `c` and `r` select 1450, 1500 and 1550 µs. Send `!` for PWM release. Use the physical power cut-off if a joint binds. Automatic gestures remain simulated.
 
-Support the head before releasing a servo. Verify one unloaded servo at centre before fitting a horn. The serial release command depends on the I²C bus. If the controller reports a PCA fault, disconnect the servo supply and check wiring.
+Send `A` to cycle the eyes, `D` to toggle range or `I`, `L`, `T`, `S` for idle, listening, thinking and speaking. Reserve `B` for the USB microphone client. Close Serial Monitor before opening another client.
 
 ### Microphone frame
 

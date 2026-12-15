@@ -1,4 +1,4 @@
-"""RobotController's 115200-baud, one-byte command protocol."""
+"""RobotDirect's 115200-baud, one-byte command protocol."""
 
 from array import array
 from io import BytesIO
@@ -49,7 +49,7 @@ def capture_microphone(port) -> BytesIO:
         if line == HEADER:
             break
     else:
-        raise RuntimeError("No audio handshake. Check the port and RobotController version.")
+        raise RuntimeError("No audio handshake. Check the port and RobotDirect version.")
 
     # μ-law samples can have any byte value, including newline and carriage return.
     audio = bytearray()

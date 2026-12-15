@@ -1,0 +1,46 @@
+ECU ROBOT LAB    /    OPTIONAL WINDOWS LAPTOP SETUP
+
+The only file for the main ESP32 is RobotDirect/RobotDirect.ino.
+No AI model, Wi-Fi credentials or recordings are included here.
+You can check wiring, servo outputs, the display and range in Arduino IDE
+without installing this laptop software.
+
+01   Mic and speaker check, no model
+Use a Windows PC, Python 3.12 x64 and a data-capable USB cable. Keep servo
+power disconnected. Turn the speaker down and close Serial Monitor.
+From this Optional-PC folder, replace COM5 with the actual main DevKit port.
+    py -3.12 -m pip install pyserial
+    py -3.12 ListenCheck.py COM5
+The program asks before recording and plays the clip in memory once.
+
+02   Optional local voice assistant
+The team laptop already has its own installation. From the project root
+use Start-Robot-USB.cmd --port COM5 there. If using this portable copy,
+set ECU_VOICE_HOME to the existing voice folder in that same shell first.
+It must contain venv, whisper and kokoro. Do not copy computer-specific paths.
+
+For a fresh laptop, install Python 3.12 x64 and Ollama. Install Windows
+Arabic (Egypt) Hoda speech for generated Arabic replies. Allow adequate
+RAM and free space. Use internet for first-time setup only. From Optional-PC
+in PowerShell, choose a local folder with space and keep the same shell.
+    $env:ECU_VOICE_HOME = Join-Path $env:LOCALAPPDATA 'ECU-Robot-Voice'
+    .\pc\robot_voice\Setup-once.cmd
+    ollama pull qwen3:4b-instruct-2507-q4_K_M
+
+Start Ollama, confirm the model with ollama list and set Windows playback
+to the amplifier. Only one application can own the board's port at a time.
+Close Serial Monitor, the audio check and any browser USB connections.
+    .\Start-Robot-USB.cmd --port COM5
+
+Wait for "Speak now." The laptop requests a five-second INMP441 clip each
+turn. Speech goes to offline Whisper. Reviewed project answers are used when
+matched. Open questions use local Qwen Instruct. English uses Kokoro Heart
+with Windows fallback. Arabic uses available KemeTone prepared clips or Hoda.
+Text from Qwen may contain mistakes. It is never sent as actuator commands.
+B requests the mic clip. T, S and I select thinking, speaking and idle eyes.
+Audio plays from the laptop into the amplifier. The USB cable carries mic
+audio and face commands only during the conversation.
+Ctrl+C stops. Three empty or failed clips also end the session. To lock the
+speech recognizer, add --mic-language ar or --mic-language en.
+If memory is tight, keep other model sessions closed. A model failure
+displays an offline fallback. The USB audio check works without Ollama.

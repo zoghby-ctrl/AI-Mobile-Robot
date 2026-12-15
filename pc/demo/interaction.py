@@ -1,18 +1,14 @@
 """Use prepared bilingual answers and optionally the team’s local chat backend."""
 
-from functools import partial
+import time
 
 from pc.agent import chat
-from pc.robot_voice import search
+from pc.robot_voice import answers, search
 from pc.robot_voice.knowledge import ARABIC, FACTS
 from pc.robot_voice.speech import language
 from pc.intent.parser import normalize_egyptian_arabic
 
 from .localhost import LocalServiceError, request_json
-
-
-def _simulate_timeout(**_):
-    raise TimeoutError("Rehearsal model timeout")
 
 
 def offline_answer(question, context, lookup=search.answer):
@@ -36,7 +32,8 @@ class Chat:
         try:
             status, result = request_json(
                 self.port, "/api/chat",
-                {"model": self.model, "messages": [], "keep_alive": "15m", "stream": False},
+                {"model": self.model, "messages": [], "keep_alive": "20m", "stream": False,
+                 "options": answers.model_options()},
                 timeout=45.0,
             )
             ready = status == 200 and result.get("done") is True
@@ -47,31 +44,38 @@ class Chat:
 
     def reply(self, question, *, simulate_timeout=False, history=()):
         context = {"recent_conversation": history} if history else None
-        fake_backend = None
+        start = time.perf_counter()
+        # Keep verified project prompts deterministic in both modes. Only send
+        # open questions to the laptop model, never a simulator or serial command.
+        backend = "fake"
+        source, text = search.answer(question)
         if simulate_timeout:
-            fake_backend = _simulate_timeout
-        elif not self.model:
-            fake_backend = partial(offline_answer, lookup=self.lookup)
-
-        result = chat.reply(
-            question, context=context, model=self.model or chat.DEFAULT_MODEL,
-            ollama_url=f"http://127.0.0.1:{self.port}/api/chat", fake_backend=fake_backend,
-        )
-        backend = result["backend"]
-        if backend == "ollama" and not any("ء" <= letter <= "ي" for letter in result["text"]):
-            result["backend"] = backend = "fallback"
-        if backend == "fallback":
-            result["text"] = offline_answer(question, context, self.lookup)
-        if simulate_timeout:
+            backend = "fallback"
+            text = offline_answer(question, context, self.lookup)
             trace = "Displayed the offline caption after a simulated timeout"
         elif not self.model:
+            text = offline_answer(question, context, self.lookup)
             trace = "Matched against the project’s prepared answers"
-        elif backend == "ollama":
-            self.state = "ready"
-            trace = "Received a reply from the local model"
+        elif source != "Unverified" or search.UNSUPPORTED.search(search.normalize(question)) or (
+            language(question) == "ar" and search.unsupported_arabic(question)
+        ):
+            backend = "prepared"
+            trace = "Used the reviewed project answer on this laptop"
         else:
-            self.state = "unavailable"
-            trace = "Displayed the offline caption when the local model was unavailable"
+            label, text = answers.get_answer(question, list(history), None, self.model,
+                                             port=self.port, timeout=15)
+            if label == "Ollama":
+                backend = "ollama"
+                self.state = "ready"
+                trace = f"Answered locally by {self.model}"
+            else:
+                backend = "fallback"
+                self.state = "unavailable"
+                text = offline_answer(question, context, self.lookup)
+                trace = "Displayed an offline answer after the local model failed to reply"
+        result = dict(backend=backend, text=text, latency_ms=round((time.perf_counter() - start)*1000, 1))
+        if backend == "ollama":
+            result["model"] = self.model
         if result["text"] in (FACTS["camera"].answer, ARABIC["camera"][1]):
             result["topic"] = "camera"
         return {**result, "trace": ["Selected conversation", trace]}

@@ -140,15 +140,23 @@ def load(root: Path):
     return partial(answer, index=index)
 
 
-def arabic_answer(question):
-    key = normalize(
+def arabic_key(question):
+    return normalize(
         re.sub(r"[\u064b-\u065f\u0640]", "", question).translate(
             str.maketrans("أإآةى", "اااهي")
         )
     )
-    if re.search(
-        "بطاري|سعر|وزن|تكلف|سرع|دقه|ميجا بكسل|كام بكسل|كام فريم|كام متر|بتشيل|اغلي|تجاهل|افترض|اخترع|كام ساعه|مده التدريب|اتدربت قد ايه", key
-    ):
+
+
+def unsupported_arabic(question):
+    return bool(re.search(
+        "بطاري|سعر|وزن|تكلف|سرع|دقه|ميجا بكسل|كام بكسل|كام فريم|كام متر|بتشيل|اغلي|تجاهل|افترض|اخترع|كام ساعه|مده التدريب|اتدربت قد ايه", arabic_key(question)
+    ))
+
+
+def arabic_answer(question):
+    key = arabic_key(question)
+    if unsupported_arabic(key):
         return "Unverified", AR_UNKNOWN
     hits = {
         topic

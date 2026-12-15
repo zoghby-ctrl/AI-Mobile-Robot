@@ -6,6 +6,8 @@ Ask a question in Egyptian Arabic or English, make the robot wave, or explore it
 
 ![Robot Lab with the white, orange and black assembly, Arabic prompts and live simulator telemetry](docs/software-release/robot-lab.png)
 
+[RobotDirect firmware](firmware/Board-sketches/RobotDirect/RobotDirect.ino) · [Wiring and checkout PDF](firmware/main-controller/ECU-Wiring-Direct.pdf) · [Separate camera setup](firmware/camera-node/README.md)
+
 ## Run the demo
 
 The [hosted demo](https://ecu-robot-lab.zoghby2007.workers.dev/) opens without installation. For **offline typing**, use Python 3.11+ and a current browser. From the repository root, run

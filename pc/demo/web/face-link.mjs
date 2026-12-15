@@ -1,4 +1,4 @@
-// RobotController consumes one uppercase ASCII byte, without a line ending.
+// RobotDirect consumes one uppercase ASCII byte, without a line ending.
 // Never forward user text, simulator commands, or model output over serial.
 const byte = (mode) => Uint8Array.of(mode.charCodeAt(0));
 

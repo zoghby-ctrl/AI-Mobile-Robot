@@ -64,6 +64,16 @@ def pcm_to_wav(pcm: bytes, rate: int) -> bytes:
     return wav.getvalue()
 
 
+def voice_reply(text: str, assets: Path) -> bytes:
+    """Prefer a prepared Egyptian reply on the USB device as in the browser."""
+    cache = assets / "kemetone-replies"
+    if language(text) == "ar" and (cache / "ready").is_file():
+        clip = cache / (hashlib.sha256(text.encode()).hexdigest() + ".wav")
+        if clip.is_file():
+            return clip.read_bytes()
+    return synthesize_wav(text, assets)
+
+
 def synthesize_wav(text: str, assets: Path | None = None) -> bytes:
     if assets is not None and text in SPOKEN:
         cached = (

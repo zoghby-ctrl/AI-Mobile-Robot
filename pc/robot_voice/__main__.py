@@ -11,7 +11,7 @@ import wave
 from .answers import OLLAMA_MODEL, cloud_credentials, get_answer
 from .controller import capture_microphone, open_serial_port
 from .prepare_voice import DEFAULT, prepare
-from .speech import synthesize_wav
+from .speech import voice_reply
 from .presentation import CARDS
 from . import search
 
@@ -26,6 +26,8 @@ def parse_arguments(argv=None):
     inputs.add_argument("--text-only", action="store_true", help="Use keyboard and captions only")
     parser.add_argument("--mic-language", choices=("auto", "en", "ar"), default="auto",
                         help="Detect speech automatically or lock Whisper to English or Arabic")
+    parser.add_argument("--hands-free", action="store_true",
+                        help="Repeat five-second USB microphone turns until Ctrl+C or three empty clips")
     parser.add_argument("--assets", type=Path, default=DEFAULT, help="Local speech model directory")
     parser.add_argument("--model", help="Use open chat with this installed Ollama model")
     modes = parser.add_mutually_exclusive_group()
@@ -36,13 +38,16 @@ def parse_arguments(argv=None):
     modes.add_argument(
         "--facts", action="store_true", help="Use the project fact card without any model requests"
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.hands_free and (args.text_only or args.typed or args.cloud):
+        parser.error("--hands-free is for the local USB microphone")
+    return args
 
 
 def load_speech(assets: Path, typed: bool):
     if sys.platform != "win32":
         raise RuntimeError("Playback requires Windows. Use --text-only for captions.")
-    voice = partial(synthesize_wav, assets=assets)
+    voice = partial(voice_reply, assets=assets)
     if typed:
         return voice, None
     prepare(assets, check=True, group_only="whisper")
@@ -85,24 +90,34 @@ def speak(voice, reply: str, port) -> None:
     winsound.PlaySound(wav, winsound.SND_MEMORY | winsound.SND_NODEFAULT)
 
 
-def conversation(port, voice, whisper, cloud, model, mic_language="auto", project_search=None) -> None:
+def conversation(port, voice, whisper, cloud, model, mic_language="auto", project_search=None,
+                 hands_free=False) -> None:
     history = []
     prompt = "Press Enter to speak for five seconds: " if whisper else "Question: "
     if voice and not whisper:
         for index, (question, _) in enumerate(CARDS, 1):
             print(f"  {index}. {question}")
         print("Choose a number or type a question.")
-    print("Ready. Type /quit to exit.")
+    missed = 0
+    if hands_free:
+        print("USB microphone active. Speak when prompted. Ctrl+C stops the session.")
+    else:
+        print("Ready. Type /quit to exit.")
     try:
         while True:
-            entry = input(prompt).strip()
+            entry = "" if hands_free else input(prompt).strip()
             if entry == "/quit":
                 return
             if whisper:
                 question = listen(port, whisper, mic_language)
                 if not question:
                     port.write(b"I")
+                    missed += 1
+                    if hands_free and missed >= 3:
+                        print("Stopped after three empty or failed captures.")
+                        return
                     continue
+                missed = 0
             else:
                 if not entry:
                     continue
@@ -114,7 +129,11 @@ def conversation(port, voice, whisper, cloud, model, mic_language="auto", projec
             if project_search is not None:
                 backend, reply = project_search(question)
             else:
-                backend, reply = get_answer(question, history, cloud, model)
+                source, prepared = search.answer(question)
+                if model and not cloud and source != "Unverified":
+                    backend, reply = "Project answer", prepared
+                else:
+                    backend, reply = get_answer(question, history, cloud, model)
             print(f"{backend}: {reply}")
             if project_search is None:
                 history = (
@@ -128,6 +147,8 @@ def conversation(port, voice, whisper, cloud, model, mic_language="auto", projec
                 speak(voice, reply, port)
             if port:
                 port.write(b"I")
+            if hands_free:
+                time.sleep(0.45)
     finally:
         if port:
             port.write(b"I")
@@ -147,7 +168,8 @@ def main(argv=None) -> None:
         if whisper or args.port:
             port = stack.enter_context(open_serial_port(args.port))
             time.sleep(2)  # The DevKit resets on open.
-        conversation(port, voice, whisper, cloud, model, args.mic_language, project_search)
+        conversation(port, voice, whisper, cloud, model, args.mic_language, project_search,
+                     hands_free=args.hands_free)
 
 
 if __name__ == "__main__":

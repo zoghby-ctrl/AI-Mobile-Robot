@@ -1,8 +1,10 @@
 # Talk to the ECU robot
 
+For hands-free USB turns, follow the [assembly guide](../../START-HERE.md) and run [Start-Robot-USB.cmd](../../Start-Robot-USB.cmd) with the DevKit port. The laptop requests five seconds per turn and pauses during playback. Ctrl+C or three empty captures end the session.
+
 For the **web demo**, use [Start-demo.cmd](../../Start-demo.cmd) after setup. Under **Presentation**, choose **قدم المشروع** or **Present the project**. Use **Start talking** for automatic turn-taking in either language, or tap the small microphone to review a single transcript. On the laptop, the browser uses local Whisper, Kokoro Heart and optional [KemeTone replies](../demo/site/README.md). **End chat** releases the microphone. The 3D preview responds to explicit action commands. See the [demo controls](../demo/README.md).
 
-For the **USB voice app**, the laptop transcribes five seconds from the DevKit microphone with Whisper, looks up a reviewed project answer, then speaks through the Windows default audio device. English uses [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) with the American Heart voice on CPU. Microsoft Zira is the backup. Questions in Arabic script get Egyptian Arabic replies using Microsoft Hoda (Egypt). Both voices run locally. The controller handles capture and the OLED. Model text never becomes a motion command.
+For the **USB voice app**, the laptop transcribes five seconds from the DevKit microphone with Whisper, looks up a reviewed project answer, then speaks through the Windows default audio device. English uses [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) with the American Heart voice on CPU. Microsoft Zira is the backup. Prepared Arabic replies use KemeTone when installed. Other Arabic replies use Microsoft Hoda (Egypt). Both voices run locally. The controller handles capture and the OLED. Model text never becomes a motion command.
 
 ## Try the offline fact card
 
@@ -19,7 +21,7 @@ Ask `المحاكي بيوضح إيه؟` or `what does the simulator demonstrate
 1. Extract the complete handoff or clone the repository. Install 64-bit Python 3.12 with the `py` launcher. Connect to the internet for setup.
 2. Double-click [Setup-once.cmd](Setup-once.cmd) in this folder. It creates a private virtual environment, installs the [tested packages](voice-requirements.txt), downloads Whisper base, MiniLM and Kokoro, and prepares the spoken replies.
 3. Select the intended speaker as the Windows default playback device. Test the keyboard and speaker first using the commands below. Install the Windows English (United States) and Arabic (Egypt) speech voices. If the selected voice is unavailable, the caption stays on screen.
-4. Flash [RobotController](../../firmware/Board-sketches/RobotController/RobotController.ino), connect the DevKit by USB and close Serial Monitor and the browser's serial connection. Double-click [Talk-to-robot.cmd](Talk-to-robot.cmd). If several ports are present, select the DevKit explicitly. Press Enter at the prompt and speak after `Speak now`. Wait for playback before asking again.
+4. Flash [RobotDirect](../../firmware/Board-sketches/RobotDirect/RobotDirect.ino), connect the DevKit by USB and close Serial Monitor and the browser's serial connection. Double-click [Talk-to-robot.cmd](Talk-to-robot.cmd). If several ports are present, select the DevKit explicitly. Press Enter at the prompt and speak after `Speak now`. Wait for playback before asking again.
 
 Run these examples in PowerShell from the repository root.
 

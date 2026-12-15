@@ -16,7 +16,7 @@ The [finish notes](3D-Print-Set/PRINT-COLORS-AND-NOTES.txt) group the parts by f
 ## Resolve before printing
 
 - **Speaker and torso.** Pair the current P05 torso with the current P08 grille for the 53 × 53 × 25 mm square speaker in the manifest. The [revision 13 Blender assembly and seven exports](cad/head-and-audio/README.md) show an earlier round speaker and a different shell. Use those files for historical reference. Mixing the two revisions can leave the driver without a matching retainer.
-- **Board count.** The quote includes mounting stock for two IBT-2 boards and two MD-22 converters. The stationary handoff leaves wheel motors disconnected and reserves the second MD-22 as a spare. Confirm the board list before ordering all P16 rails and P18 spacers. The original quantities are preserved here.
+- **Board count.** The 37-piece kit uses two P16 rails for one large servo buck and four P17 rails for the LM2596 and one amplifier. The 55-piece quote includes six spare P16 rails and twelve extra spacers. Check hole spacing before drilling.
 - **Fit.** Check chassis slot centres, board holes, the P03C shelf against the actual MD-35 bracket, speaker terminals, OLED window, camera alignment, microphone port and cable clearance. Measure the servo tab spacing and shaft offset against the [MG90S fit note](3D-Print-Set/MG90S-FIT-NOTE.txt). The fit coupon and alternate mounts are outside this set.
 
 ## Check the files offline

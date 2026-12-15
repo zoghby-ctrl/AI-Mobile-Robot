@@ -209,6 +209,25 @@ class BilingualTest(unittest.TestCase):
                                      ("Offline fact card", reply))
             post.assert_not_called()
 
+    def test_hands_free_skips_enter_and_stops_on_three_empty_turns(self):
+        port = Port((HEADER + AUDIO + b"ECU_AUDIO_OK\r\n") * 5)
+        whisper = Mock()
+        whisper.transcribe.side_effect = [
+            ([Mock(text="Camera")], None), ([Mock(text="كاميرا")], None),
+            ([], None), ([], None), ([], None),
+        ]
+        with (
+            patch("builtins.input", side_effect=AssertionError("unexpected keyboard wait")),
+            patch.object(app.time, "sleep"),
+            patch.object(app, "speak", side_effect=lambda _, text, p: p.write(b"S")) as speak,
+            patch.object(answers, "post_json") as post,
+            redirect_stdout(StringIO()),
+        ):
+            app.conversation(port, Mock(), whisper, None, answers.OLLAMA_MODEL, hands_free=True)
+        post.assert_not_called()
+        self.assertEqual(speak.call_count, 2)
+        self.assertEqual(bytes(port.written), b"BTSIBTSIBTIBTIBTII")
+
     def test_microphone_language(self):
         whisper = Mock()
         whisper.transcribe.return_value = ([Mock(text="hello")], None)

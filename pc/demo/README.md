@@ -18,6 +18,26 @@ For the prompt labels or single recording mode, choose **AR** or **EN**. Each of
 - **Presentation** starts with **قدم المشروع** or **Present the project**. Follow with **فين الذكاء الاصطناعي؟** or **Where is the AI?** The laptop runs pretrained models and uses examples and answers written by the team. The project does not retrain the models.
 - **Project** covers the simulator, physical motion, electronics and design. The 37-piece kit uses 27 black, five white and five orange pieces from 22 designs. The original 55-piece quote covered extra copies. **Camera** explains the ESP32-CAM and locates it on the model. The **Lens** control opens the same view without using your webcam.
 
+## Inspect the hardware
+
+Choose **Parts** to fade the shell. Select a component and choose **Locate** for its installed position or **Close-up** for an isolated view. Drag to orbit, use Page Up and Page Down to switch parts, or choose **Play tour**. The last view separates the assembly. Choose **AR** or **EN** for captions. The single-file edition also plays recorded tour narration.
+
+The CAD body comes from the same square-grille assembly. The battery, boards and cable routes are a placement study. Confirm the physical fit on the bench. See [model notes](../../tools/model/README.md).
+
+### Build the portable file
+
+Start with the [prepared website voices](site/README.md) and Node.js. Choose an output directory with room for the audio clips. Run the Arabic step with the existing KemeTone interpreter and English with the Kokoro interpreter. The last step reads the prepared replies from the hosted build. The optional FFmpeg executable compresses the audio. Omit its flag to preserve WAV.
+
+~~~powershell
+$clips = Join-Path $env:ECU_VOICE_HOME "prototype-build"
+& "$env:ECU_VOICE_HOME\kemetone\.venv\Scripts\python.exe" -m pc.demo.site.render_tour $clips ar
+& "$env:ECU_VOICE_HOME\venv\Scripts\python.exe" -m pc.demo.site.render_tour $clips en
+python -m pc.demo.site.portable "$clips\ECU Robot Lab.html" $clips --ffmpeg "$clips\ffmpeg.exe"
+node --test pc/demo/hardware.test.mjs
+~~~
+
+Remove an obsolete generated clip from the cache before regenerating it after a script change. Open the single HTML file in a WebGL 2 browser. It has no server dependency, microphone access or USB control.
+
 ## Rehearse in this order
 
 Drag the [Blender assembly](../../mechanical/cad/Robot-assembly.blend) to orbit it. Use the view controls for zoom, rotation and reset. With the canvas focused, arrow keys orbit, + and − zoom, and Home resets the view. Expand the stage to present the robot and press Escape to return. Browsers without WebGL 2 show a still render. The model, poster and fonts are [bundled locally](../../tools/model/README.md).

@@ -40,6 +40,10 @@ Drag to rotate the model. Use **Request path** to see how the app handled a mess
 
 On the hosted site or a voice-enabled laptop, **Start talking** sends each turn automatically. Wait for **Listening** between questions. **End chat** releases the microphone. To review a transcript first, pick **AR** or **EN** and use the small microphone.
 
+## Study guides and demo voices
+
+[Wiring and FTDI upload](docs/study/Robot-wiring.pdf) · [Software, workflow and tasks](docs/study/Robot-software.pdf) · [Compare the two Egyptian voices](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) · [Try VoiceTut in the demo](https://ecu-robot-lab.zoghby2007.workers.dev/#yasmin)
+
 ## How it works
 
 The [intent parser](pc/intent/README.md) matches explicit actions. Questions go to [prepared project answers](pc/robot_voice/knowledge.py). Optional local MiniLM ranks English questions by meaning. A reply cannot issue a drive command. See the [architecture](docs/architecture.md) and [laptop modules](pc/README.md).

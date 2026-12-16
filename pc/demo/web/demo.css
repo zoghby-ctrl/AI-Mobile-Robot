@@ -356,6 +356,15 @@ h2 { font-size: clamp(18px,1.4vw,24px); font-weight: 800; letter-spacing: -.04em
 .sheet-content p bdi { color: var(--ink); font-size: 16px; }
 .sheet-content h3:not(:first-child) { margin-top: 26px; }
 .sheet-content h3 { font-size: 16px; margin-bottom: 5px; }
+#audition { margin: 18px 0; color: inherit; }
+#audition label, #audition summary { cursor: pointer; font-weight: 650; }
+#audition select { border: 1px solid #bbb; border-radius: 7px; background: white; font: inherit; padding: 4px 9px; margin: 4px 0 4px 6px; }
+#sample-words { font: 500 17px/1.55 Plex, sans-serif; margin: 8px 0; }
+#sample-state { margin: 4px 0; font-size: 12px; }
+#audition details { margin-bottom: 13px; }
+.sample-controls { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+.sample-controls button { padding: 9px 13px; border: 1px solid #bbb; border-radius: 9px; font-weight: 750; }
+.sample-controls button[aria-pressed=true] { background: #222; color: white; }
 .sheet-content ol { padding-left: 22px; }
 .sheet-content li { padding-left: 6px; margin-bottom: 23px; }
 .sheet-content li::marker { color: var(--accent); font-weight: 800; }
@@ -637,3 +646,87 @@ main {
   .prompt-tabs button { font-size: 11px; }
   .heading h2 { font-size: 15px; }
 }
+
+/* Component inspection uses the same stage and camera as the conversation. */
+.stage-actions { pointer-events:auto; display:flex; align-items:center; gap:9px; }
+#parts-open, #part-play, #tour-play { font-size:14px; background:#252529; color:white; padding:0 17px; min-height:39px; }
+#parts-open svg, #parts .heading svg { color:#ff731f; }
+#parts-open:hover, #part-play:hover, #tour-play:hover { background:#463229; }
+#parts-open[aria-expanded="true"], #part-play[aria-pressed="true"] { background:#ff650d; color:#201b18; }
+#parts-open[aria-expanded="true"] svg { color:currentColor; }
+#part-modes { display:flex; position:absolute; bottom:1%; left:50%; transform:translateX(-50%); align-items:center;
+  background:#fffffff5; border-radius:18px; box-shadow:0 5px 17px #241b1412; padding:6px;
+  gap:8px; border:1px solid var(--edge); white-space:nowrap; }
+#part-modes>div { display:grid; text-align:center; min-width:152px; }
+#component-number, #part-index { font-size:11px; font-weight:800; letter-spacing:1.4px; color:var(--accent); }
+#component-name { font-size:15px; letter-spacing:-.02em; }
+[data-step="1"] svg { transform:rotate(180deg); }
+#tour-play { display:none; }
+.expanded #tour-play { display:flex; }
+.inspecting #angles, .inspecting .hint { display:none; }
+.inspecting #view-tools { z-index:1; }
+.inspecting #model { touch-action:none; }
+.inspecting .stage-header h1 { font-size:clamp(22px,2.2vw,36px); }
+#parts header { flex:none; }
+#parts .heading h2 { letter-spacing:-.04em; }
+.part-intro { padding:14px var(--pad) 12px; }
+.part-intro .section-label { margin-bottom:3px; }
+#part-title { font-size:clamp(23px,2vw,32px); letter-spacing:-.04em; line-height:1.2; }
+#part-place { margin-top:4px; color:var(--accent); font-size:13px; font-weight:700; }
+#part-caption { margin-top:10px; line-height:1.55; font-size:14px; min-height:4.65em; color:#47484c; }
+#part-caption:lang(ar) { font-size:17px; min-height:3.82em; }
+#part-list { flex:1; min-height:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 7px;
+  align-content:start; overflow-y:auto; position:relative; scrollbar-width:thin; margin:0 calc(var(--pad) - 4px); padding:3px 4px; }
+#part-list button { min-height:clamp(38px,4.35vh,52px); justify-content:start; padding:6px 9px; background:#f7f7f7; gap:9px;
+  line-height:1.28; text-align:left; border:1px solid #ededed; font-size:clamp(12px,.96vw,15px); }
+#part-list button span { font-size:11px; color:#73757d; font-weight:650; }
+#part-list button[aria-pressed="true"] { background:#fff1e7; color:#832e00; border-color:#ff914f; }
+#part-list button[aria-pressed="true"] span { color:var(--accent); }
+#part-list button:hover { border-color:#ffa16a; }
+.part-footer { padding:14px var(--pad) 16px; }
+.part-footer>div { display:flex; align-items:center; gap:9px; }
+.part-footer .square { border:1px solid var(--edge); }
+#part-spin[aria-pressed="true"] { color:var(--accent); background:#fff0e5; border-color:#ffc096; }
+#part-play { margin-left:auto; min-width:120px; }
+#part-note { margin:10px 0 0; font-size:11.5px; line-height:1.4; color:var(--muted); }
+@media (max-width:920px) {
+  #tour-play { display:flex; font-size:12px; padding:0 11px; min-height:34px; }
+  #part-modes { gap:3px; }
+  #component-name { font-size:13px; }
+  #part-modes>div { min-width:120px; }
+  #component-number { font-size:10px; }
+  .inspecting .scene { margin:32px 0 0; }
+  .inspecting #model { height:calc(100% - 35px); }
+}
+@media (max-width:620px) {
+  #parts-open { margin-top:20px; min-height:34px; padding:0 11px; font-size:12px; gap:5px; }
+  #parts-open svg { width:15px; height:15px; }
+  .stage-actions { gap:5px; }
+  #part-list button { font-size:12px; gap:6px; padding:5px; }
+  .part-intro { padding-block:8px; }
+  .part-footer { padding-block:10px; }
+  #part-caption { min-height:0; font-size:13px; }
+  #part-caption:lang(ar) { min-height:0; font-size:16px; }
+  .inspecting .eyebrow { visibility:hidden; }
+  .inspecting #view-tools { left:0; top:43%; }
+  #part-modes .square { width:28px; }
+  #part-modes { padding:3px 5px; }
+}
+
+.part-line {display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:31px}
+#locate-part {font-size:12px; padding:6px 12px; background:#fff0e5; color:#9d3600}
+#lens-label.below::before {bottom:auto; top:100%}
+#lens-label.below span {bottom:auto; top:calc(100% + 22px)}
+#parts .part-intro {padding-top:10px}
+#part-list button {min-height:clamp(36px,4.1vh,51px)}
+#part-list {padding-bottom:8px}
+#parts .part-footer {padding-top:11px}
+@media (max-height:760px) and (min-width:921px) {
+  #parts header {min-height:54px}
+  #part-list button {min-height:34px}
+  #part-caption {font-size:13px;min-height:3.4em}
+  #part-caption:lang(ar){min-height:3.25em;font-size:16px}
+  .part-footer {padding-bottom:10px}
+}
+#parts #part-caption {margin-top:5px}
+@media(max-width:620px){#part-place{font-size:11px} #part-note{font-size:10px}}

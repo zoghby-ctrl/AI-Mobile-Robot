@@ -23,7 +23,7 @@ FILES = (
 
 
 def clip(lang, text):
-    cache = DEFAULT / ("kemetone-replies" if lang == "ar" else "presentation")
+    cache = DEFAULT / ("yasmin-replies" if lang == "ar" else "presentation")
     path = cache / (hashlib.sha256(text.encode()).hexdigest() + ".wav")
     if lang == "en" and not path.exists():
         from pc.robot_voice.speech import synthesize_wav
@@ -43,13 +43,6 @@ SAMPLES = {
     "greeting-a": "ar-yasmin_greeting.wav", "greeting-b": "ar-keme_greeting.wav",
     "mic-a": "ar-yasmin_mic.wav", "mic-b": "ar-keme_mic.wav",
 }
-YASMIN = {
-    "greeting": "إزيكم يا جماعة؟ أنا الروبوت بتاع الفريق. تحبوا تشوفوني وأنا بسلّم عليكم؟",
-    "wave": "حاضر، هحرّك إيدي.",
-    "happy": "تمام، هبتسم.",
-    "overview": "أهلاً بيكم في الجامعة المصرية الصينية. أنا الروبوت المتحرك بتاع الفريق. جرّبوا تقولوا حرّك إيدك، وشوفوا هعمل إيه.",
-    "voice": "ياسمين من VoiceTut وكيمي تون بيتكلموا بالمصري، وكوكورو بيتكلم بالإنجليزي.",
-}
 
 
 def checked_audio(path):
@@ -63,7 +56,7 @@ def checked_audio(path):
     return audio
 
 
-def build(out=OUT, *, get_clip=clip, tour=None, comparison=None):
+def build(out=OUT, *, get_clip=clip, tour=None, comparison=None, slides=None):
     data = public_data()
     files = {name: (WEB / name).read_bytes() for name in FILES}
     files["robot.mesh"] = gzip.decompress((WEB / "robot.mesh.gz").read_bytes())
@@ -78,17 +71,24 @@ def build(out=OUT, *, get_clip=clip, tour=None, comparison=None):
                 files["speech/" + name] = checked_audio(tour / "speech" / name)
         html = html.replace("data-hosted>", "data-hosted data-narrated>")
     if comparison:
-        data["yasmin"] = YASMIN
-        for name in set(SAMPLES.values()) | {f"ar-yasmin_{topic}.wav" for topic in YASMIN}:
+        for name in SAMPLES.values():
             files["speech/" + name] = checked_audio(comparison / name)
         html = html.replace("data-hosted", "data-hosted data-audition", 1)
     html, replacements = re.subn(r"<h3>OLED display</h3>.*?<h3>Simulation</h3>", """<h3>Voice credits</h3>
-          <p><a href="https://huggingface.co/Rabe3/kemetone" target="_blank" rel="noopener">KemeTone</a> · Egyptian Arabic.
+          <p><a href="https://huggingface.co/mohammedaly22/VoiceTut-TTS" target="_blank" rel="noopener">VoiceTut · Yasmin</a> · Egyptian Arabic.
           <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro Heart</a> · English.
-          We prepared these robot replies using synthetic voices.</p>
+          The demo plays saved recordings.</p>
           <h3>Simulation</h3>""", html, flags=re.S)
     if replacements != 1 or "data-hosted" not in html:
         raise ValueError("Check the hosted template against web/index.html")
+    if slides:
+        links = []
+        for version, label in (("3D", "3D models"), ("Animated", "Animated backup")):
+            name = f"ECU-Robot-Lab-{version}.pptx"
+            files[name] = (slides / name).read_bytes()
+            links.append(f'<a href="/{name}" download>{label}</a>')
+        html = html.replace("<h3>Voice credits</h3>", "<h3>PowerPoint</h3><p>"
+                            + " · ".join(links) + "</p><h3>Voice credits</h3>")
     html = html.replace("Try an offline question", "Try a project question").replace("Laptop simulator", "Browser simulator")
     files["index.html"] = html.encode()
     files["catalog.json"] = json.dumps(data, ensure_ascii=False).encode()
@@ -114,4 +114,5 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--tour", type=Path, help="Directory produced by render_tour")
     parser.add_argument("--comparison", type=Path, help="Reviewed Egyptian Arabic demo clips")
+    parser.add_argument("--slides", type=Path, help="Reviewed robot PowerPoint downloads")
     build(**vars(parser.parse_args()))

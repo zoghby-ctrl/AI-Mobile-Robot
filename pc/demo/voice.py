@@ -65,10 +65,12 @@ class Voice:
         self._replies = OrderedDict()
 
     def options(self):
-        neural = (self.root / "kemetone-replies" / "ready").exists()
-        voices = "Kokoro Heart speaks English. " + (
-            "KemeTone speaks Egyptian Arabic, with Hoda as backup." if neural else "Hoda speaks Egyptian Arabic."
-        )
+        speaker = "Hoda"
+        if (self.root / "yasmin-replies" / "ready").is_file():
+            speaker = "Yasmin from VoiceTut"
+        elif (self.root / "kemetone-replies" / "ready").is_file():
+            speaker = "KemeTone"
+        voices = f"Kokoro Heart speaks English. {speaker} speaks Egyptian Arabic."
         return {"microphone": self.microphone, "playback": self.playback, "prompts": PROMPTS,
                 "voices": voices if self.playback else ""}
 
@@ -87,10 +89,10 @@ class Voice:
         if not reply:
             raise ValueError("This reply has expired. Ask the question again.")
         try:
-            cache = self.root / "kemetone-replies"
-            if (cache / "ready").exists():
+            for name in ("yasmin-replies", "kemetone-replies"):
+                cache = self.root / name
                 clip = cache / (sha256(reply.encode()).hexdigest() + ".wav")
-                if clip.is_file():
+                if (cache / "ready").is_file() and clip.is_file():
                     return clip.read_bytes()
             with self._synthesis_lock:
                 return synthesize_wav(reply, self.root)

@@ -481,7 +481,6 @@ async function ask(text, source) {
   try {
     const result = await request("/api/ask", {
       text,
-      ...(website && !audition.hidden ? {voice: demoVoice.value} : {}),
       simulate_timeout: timeoutSwitch.checked,
       history: chatHistory.slice(-4),
     });
@@ -961,7 +960,6 @@ tour = hardwareTour(studio, () => showSheet(partsOpen), () => showSheet(null), (
 });
 // Only play the pre-rendered, loudness-matched samples included in this build.
 const audition = document.querySelector("#audition");
-const demoVoice = document.querySelector("#demo-voice");
 const sampleLine = document.querySelector("#sample-line");
 const sampleState = document.querySelector("#sample-state");
 let sampleTrack = null, sampleTimer, sampleButton;
@@ -981,12 +979,6 @@ function stopSample() {
 }
 if (document.documentElement.hasAttribute("data-audition")) {
   audition.hidden = false;
-  if (location.hash === "#yasmin") demoVoice.value = "yasmin";
-  demoVoice.onchange = () => {
-    stopSample();
-    cancelReply();
-    sampleState.textContent = demoVoice.selectedOptions[0].text + " selected for this tab.";
-  };
   document.addEventListener("visibilitychange", () => { if (document.hidden) stopSample(); });
   sampleLine.onchange = () => {
     stopSample();

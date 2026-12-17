@@ -42,7 +42,7 @@ On the hosted site or a voice-enabled laptop, **Start talking** sends each turn 
 
 ## Study guides and demo voices
 
-[Wiring and FTDI upload](docs/study/Robot-wiring.pdf) · [Software, workflow and tasks](docs/study/Robot-software.pdf) · [Compare the two Egyptian voices](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) · [Try VoiceTut in the demo](https://ecu-robot-lab.zoghby2007.workers.dev/#yasmin)
+[Wiring and FTDI upload](docs/study/Robot-wiring.pdf) · [Software, workflow and tasks](docs/study/Robot-software.pdf) · [Compare the two Egyptian voices](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) · [3D PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-3D.pptx) · [Animated PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-Animated.pptx)
 
 ## How it works
 

@@ -128,10 +128,7 @@ export function hardwareTour(studio, openPanel, closePanel, stopSpeech) {
       timer = setTimeout(() => run(i+1),delay);
     };
     const clip = lang+"-tour-"+parts[i].id;
-    const yasmin = clip === "ar-tour-mic" && document.documentElement.hasAttribute("data-audition")
-      && $("demo-voice").value === "yasmin";
-    const url = yasmin ? (window.ECU_SAMPLES?.["mic-a"] || "/speech/ar-yasmin_mic.wav")
-      : recordings?.[clip] || (document.documentElement.hasAttribute("data-narrated") ? "/speech/"+clip+".wav" : null);
+    const url = recordings?.[clip] || (document.documentElement.hasAttribute("data-narrated") ? "/speech/"+clip+".wav" : null);
     if (url && $("read-aloud").checked) {
       track = new Audio(url);
       track.onended = () => advance(700);

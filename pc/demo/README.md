@@ -26,11 +26,11 @@ The CAD body comes from the same square-grille assembly. The battery, boards and
 
 ### Build the portable file
 
-Start with the [prepared website voices](site/README.md) and Node.js. Choose an output directory with room for the audio clips. Run the Arabic step with the existing KemeTone interpreter and English with the Kokoro interpreter. The last step reads the prepared replies from the hosted build. The optional FFmpeg executable compresses the audio. Omit its flag to preserve WAV.
+Start with the [prepared website voices](site/README.md) and Node.js. Choose an output directory with room for the audio clips. The Arabic step copies the reviewed Yasmin recordings. Use the Kokoro interpreter for English. The last step reads the prepared replies from the hosted build. The optional FFmpeg executable compresses the audio. Omit its flag to preserve WAV.
 
 ~~~powershell
 $clips = Join-Path $env:ECU_VOICE_HOME "prototype-build"
-& "$env:ECU_VOICE_HOME\kemetone\.venv\Scripts\python.exe" -m pc.demo.site.render_tour $clips ar
+python -m pc.demo.site.render_tour $clips ar
 & "$env:ECU_VOICE_HOME\venv\Scripts\python.exe" -m pc.demo.site.render_tour $clips en
 python -m pc.demo.site.portable "$clips\ECU Robot Lab.html" $clips --ffmpeg "$clips\ffmpeg.exe"
 node --test pc/demo/hardware.test.mjs
@@ -77,7 +77,7 @@ Use the tag from `ollama list`. To rehearse a real connection failure, add `--ol
 
 The Windows launcher looks for the voice environment under `ECU_VOICE_HOME`, a local path in `build/voice-home.txt`, or `%LOCALAPPDATA%\ECU-Robot-Voice`, in that order. Use a trusted installation. The small microphone button captures up to five seconds from the browser microphone. Tap it again to finish early. Whisper runs on the laptop and puts the transcript in the text field. Check short Arabic phrases carefully before pressing **Send**. Audio input stays in memory. Only submitted text can trigger a simulator action.
 
-With local voice installed, the first submitted prompt plays its reply. English uses Kokoro Heart. [KemeTone](site/README.md) speaks prepared Egyptian Arabic replies when installed. Microsoft Hoda is the fallback. Use **Voice on** to mute automatic playback or click the speaker by any reply to replay or stop it. **Stop** also cancels recording and playback. When Whisper is absent, browser dictation is optional and asks for consent before using a speech provider. Captions and typed input work without speech software.
+With local voice installed, the first submitted prompt plays its reply. English uses Kokoro Heart. [VoiceTut’s Yasmin](site/README.md) speaks prepared Egyptian Arabic replies. Older installations can use KemeTone or Microsoft Hoda as a fallback. Use **Voice on** to mute automatic playback or click the speaker by any reply to replay or stop it. **Stop** also cancels recording and playback. When Whisper is absent, browser dictation is optional and asks for consent before using a speech provider. Captions and typed input work without speech software.
 
 The [USB voice controller](../robot_voice/README.md) is a separate tool for the DevKit microphone. Disconnect the OLED in the browser before using that application.
 

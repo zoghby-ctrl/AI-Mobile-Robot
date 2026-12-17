@@ -6,9 +6,9 @@ Choose **Start talking** and allow the microphone. Say **حرك يدك**, wait f
 
 **Parts** opens an 18-stop tour of the orange, white and black robot. Choose **AR** or **EN** and **Play tour**. Select a part, then **Locate** to see where it fits.
 
-[Compare the recordings](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) in Settings. Choose **Play both** to hear the same greeting or microphone explanation, then open **Reveal voices**. [Try Yasmin](https://ecu-robot-lab.zoghby2007.workers.dev/#yasmin) and type **سلم علينا**, **حرك يدك**, **ابتسم** or **قدم المشروع**.
+[Yasmin from VoiceTut](https://huggingface.co/mohammedaly22/VoiceTut-TTS) speaks all 33 Egyptian Arabic responses and 18 tour stops. Try **سلم علينا**, **حرك يدك**, **ابتسم** or **قدم المشروع**. The [comparison](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) keeps both A/B examples. KemeTone is B.
 
-The optional [VoiceTut](https://huggingface.co/mohammedaly22/VoiceTut-TTS) preset covers those four lines, the voice explanation and the microphone stop. KemeTone covers the remaining Arabic lines and remains the default. The choice lasts for this tab. Only prepared clips reach the browser.
+Download [PowerPoint with 3D models](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-3D.pptx) or the [animated backup](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-Animated.pptx). Open Slide Show and click the speaker on each slide to hear Yasmin. Both files work offline.
 
 ## How speech works
 
@@ -24,13 +24,15 @@ From the repository root, run `python -m pc.demo.site.check` with Python 3.11+ a
 
 Run from the repository root. Set `ECU_VOICE_HOME` to the [local voice installation](../../robot_voice/README.md). The build uses that installation for Kokoro Heart. It reads 24 kHz WAV files named by the SHA-256 of each caption. It only publishes selected web assets and prepared clips.
 
-For Egyptian Arabic, place the reviewed [KemeTone files](https://huggingface.co/Rabe3/kemetone/tree/9d65fab8cd71bc31a248e53bd18fe94941753aa6) under `$env:ECU_VOICE_HOME\kemetone`. The renderer needs the configuration, weights, voice and Egyptian pronunciation code. Use a separate Python environment in that folder with PyTorch, NumPy, SoundFile, Kokoro 0.9.4 and Transformers 4.57.6. The renderer checks the model weights and skips existing clips. To change the pronunciation without changing a caption, move the corresponding cached clip out of `kemetone-replies` first.
+For Egyptian Arabic, put the reviewed mono 24 kHz PCM16 recordings in ECU_VOICE_HOME/yasmin-replies. Use the lowercase SHA-256 of the exact UTF-8 text plus the .wav extension. Include PUBLIC_AR and AR in catalog.py, the Arabic strings in web/hardware.mjs and the portable captions in render_tour.py. Add a file named ready for the laptop app after checking the recordings.
 
-```powershell
-& "$env:ECU_VOICE_HOME\kemetone\.venv\Scripts\python.exe" -m pc.demo.site.render_egyptian
-& "$env:ECU_VOICE_HOME\venv\Scripts\python.exe" -m pc.demo.site.build
+~~~powershell
+$clips = Join-Path $env:ECU_VOICE_HOME "prototype-build"
+python -m pc.demo.site.render_tour $clips ar
+& "$env:ECU_VOICE_HOME\venv\Scripts\python.exe" -m pc.demo.site.render_tour $clips en
+& "$env:ECU_VOICE_HOME\venv\Scripts\python.exe" -m pc.demo.site.build --tour $clips --comparison "$env:ECU_VOICE_HOME\VoiceTut\samples" --slides "$env:ECU_VOICE_HOME\PowerPoint\download"
 node --test pc/demo/site/site.test.mjs
-```
+~~~
 
 After the tests pass, deploy with the Cloudflare account that owns the Worker and has Workers AI enabled.
 
@@ -40,4 +42,4 @@ npx wrangler deploy --config pc/demo/site/wrangler.jsonc
 
 The generated public folder is `build/robot-public`. The model files, local Python service and mechanical source files remain outside it.
 
-To include the recordings, pass `--tour <clips> --comparison <samples>` to the build command. Use the [tour renderer](../README.md) for the first directory. The second takes mono 24 kHz PCM16 WAVs named `ar-yasmin_<topic>.wav` for greeting, mic, wave, happy, overview and voice, plus `ar-keme_greeting.wav` and `ar-keme_mic.wav` for comparison. Use the same words for each A/B pair. The portable builder takes `--comparison <samples>` too. Run the site tests against the finished build before deployment.
+The optional --comparison directory contains ar-yasmin_greeting.wav, ar-keme_greeting.wav, ar-yasmin_mic.wav and ar-keme_mic.wav. The portable builder accepts this option too. The optional --slides directory supplies ECU-Robot-Lab-3D.pptx and ECU-Robot-Lab-Animated.pptx for download from Settings.

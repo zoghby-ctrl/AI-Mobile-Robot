@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
-from .build import WEB, HERE, OUT, SAMPLES, YASMIN, checked_audio
+from .build import WEB, HERE, OUT, SAMPLES, checked_audio
 from .catalog import public_data
 
 
@@ -40,7 +40,7 @@ def bundle(destination, clips, speech=OUT / "speech", ffmpeg=None, comparison=No
         css = css.replace("/fonts/"+f.name,as_uri(f,"font/woff2"))
     html = html.replace('<link rel="stylesheet" href="/demo.css">', "<style>"+css+"</style>")
     html = re.sub(r'<h3>OLED display</h3>.*?<h3>Simulation</h3>',
-                  '<h3>Recorded voices</h3><p>KemeTone speaks Egyptian Arabic. Kokoro Heart speaks English. Both voices are synthetic.</p><h3>Simulation</h3>',
+                  '<h3>Recorded voices</h3><p>Yasmin from VoiceTut speaks Egyptian Arabic. Kokoro Heart speaks English. The demo plays saved recordings.</p><h3>Simulation</h3>',
                   html,flags=re.S)
     html = html.replace('Laptop simulator','Offline simulator').replace("اكتب سؤالك أو قول عايز الروبوت يعمل إيه","اكتب سؤالك")
     data = public_data()
@@ -49,8 +49,7 @@ def bundle(destination, clips, speech=OUT / "speech", ffmpeg=None, comparison=No
     samples = {}
     if comparison:
         html = html.replace("data-portable>", "data-portable data-audition>")
-        data["yasmin"] = YASMIN
-        for name in set(SAMPLES.values()) | {f"ar-yasmin_{topic}.wav" for topic in YASMIN}:
+        for name in SAMPLES.values():
             checked_audio(comparison / name)
             recordings["/speech/" + name] = audio(comparison / name)
         samples = {key: recordings["/speech/" + name] for key, name in SAMPLES.items()}

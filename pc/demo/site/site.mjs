@@ -88,9 +88,6 @@ function respond(payload) {
     result = {kind: "chat", backend: payload.simulate_timeout ? "fallback" : "prepared", trace: ["Checked the project answers in this tab", "No simulator action"]};
   }
   if (!Object.hasOwn(data[lang], topic)) topic = "unknown";
-  if (lang === "ar" && payload.voice === "yasmin" && data.yasmin && Object.hasOwn(data.yasmin, topic)) {
-    return {...result, topic, text: data.yasmin[topic], speech_id: "/speech/ar-yasmin_" + topic + ".wav"};
-  }
   return {...result, topic, text: data[lang][topic], speech_id: "/speech/" + lang + "-" + topic + ".wav"};
 }
 
@@ -98,8 +95,7 @@ export function request(path, payload) {
   update();
   switch (path) {
     case "/api/voice": return {hosted: true, playback: true, microphone: true, prompts: data.prompts,
-      voices: data.yasmin ? "Choose a voice for the Egyptian Arabic demo lines below. English uses Kokoro Heart."
-                          : "Egyptian Arabic uses KemeTone. English uses Kokoro Heart."};
+      voices: "Yasmin from VoiceTut speaks Egyptian Arabic. Kokoro Heart speaks English."};
     case "/api/status": return {...state};
     case "/api/ask": return respond(payload);
     case "/api/stop": return halt();

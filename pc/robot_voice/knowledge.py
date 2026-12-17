@@ -218,7 +218,7 @@ FACTS = {
     ),
     "voice": Fact(
         VOICE,
-        "The demo uses Kokoro Heart for English. Its Egyptian Arabic voice uses KemeTone when installed, with Microsoft Hoda as the fallback.",
+        "The demo plays Egyptian Arabic recordings by Yasmin from VoiceTut. Kokoro Heart speaks English.",
         (
             "How does written text turn into sound?",
             "How do you generate speech?",
@@ -372,7 +372,7 @@ ARABIC = {
     ),
     "voice": (
         "بتتكلم|صوتك|اللغات|لغه",
-        "بستخدم كوكورو للإنجليزي، وكيمي تون للمصري لو موجود، وصوت هدى احتياطي.",
+        "صوتي بالمصري هو صوت ياسمين من فويس توت. والإنجليزي من كوكورو.",
     ),
     "camera": (
         "الكاميرا|كاميرا|كامرا|الكامرا|الكاميره|كاميره|بتشوفني|بتشوف ازاي",

@@ -8,3 +8,9 @@
   Content-Type: audio/wav
 /robot.mesh
   Content-Type: application/octet-stream
+/ECU-Robot-Lab-3D.pptx
+  Content-Type: application/vnd.openxmlformats-officedocument.presentationml.presentation
+  Content-Disposition: attachment; filename="ECU-Robot-Lab-3D.pptx"
+/ECU-Robot-Lab-Animated.pptx
+  Content-Type: application/vnd.openxmlformats-officedocument.presentationml.presentation
+  Content-Disposition: attachment; filename="ECU-Robot-Lab-Animated.pptx"

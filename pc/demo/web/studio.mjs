@@ -1,3 +1,4 @@
+import { parts, cameraPlan } from "./hardware.mjs";
 // The same mm coordinates and joint identifiers as tools/model/export_robot.py.
 // This renderer has no hardware transport and only receives presentation state.
 const vertexShader = `#version 300 es
@@ -7,7 +8,10 @@ layout(location=2) in vec3 finish;
 uniform vec2 viewScale;
 uniform vec2 orbit;
 uniform vec4 pose;
-uniform float focus;
+uniform vec3 target;
+uniform vec3 shift;
+uniform float otherArm;
+uniform float pulse;
 out vec3 N;
 out vec3 model;
 out float ao;
@@ -31,7 +35,11 @@ void main() {
   vec3 n = normal;
   ao = finish.x / 255.0;
   material = int(finish.y);
-  joint = int(finish.z);
+  joint = int(finish.z) & 7;
+  int part = int(finish.z) >> 3;
+  if (part == 9 && p.y < -48. && length(p.xz-vec2(0.,148.)) < 18.) {
+    p.y -= pulse * .48;
+  }
   if (joint == 1 || joint == 6 || joint == 7) {
     p -= vec3(0., -3., 229.);
     if (joint != 7) {
@@ -41,6 +49,9 @@ void main() {
     p.xy = spin(pose.x) * p.xy;
     n.xy = spin(pose.x) * n.xy;
     p += vec3(0., -3., 229.);
+  } else if (joint == 2) {
+    p.yz = spin(-otherArm) * (p.yz - vec2(-3.,183.)) + vec2(-3.,183.);
+    n.yz = spin(-otherArm) * n.yz;
   } else if (joint == 3) {
     // Left horn rotates about its actual shoulder shaft.
     p.yz = spin(-pose.z) * (p.yz - vec2(-3., 183.)) + vec2(-3., 183.);
@@ -50,7 +61,7 @@ void main() {
     p.yz = spin(pose.w) * (p.yz - axle) + axle;
     n.yz = spin(pose.w) * n.yz;
   }
-  vec3 eye = camera(p - mix(vec3(0., -5., 143.),vec3(0., -4., 251.),focus));
+  vec3 eye = camera(p + shift - target);
   N = camera(n);
   gl_Position = vec4(eye.xy * viewScale, -eye.z / 500., 1.);
 }`;
@@ -65,11 +76,36 @@ flat in int joint;
 out vec4 color;
 uniform vec4 displayPose;  // eyelid height, expression, speech, gaze
 // sRGB material slots from the Blender assembly, in FINISHES order.
-const vec3 palette[11] = vec3[11](
+uniform float opacity;
+const vec3 palette[35] = vec3[35](
   vec3(246,246,244), vec3(255,96,14), vec3(22,24,28),
   vec3(32,35,41), vec3(23,24,27), vec3(188,192,198),
   vec3(255,101,14), vec3(8,11,14), vec3(57,62,70),
-  vec3(36,38,43), vec3(17,18,21)
+  vec3(36,38,43), vec3(17,18,21),
+  vec3(19,89,167),
+  vec3(7,121,100),
+  vec3(206,138,48),
+  vec3(190,39,48),
+  vec3(41,47,57),
+  vec3(231,231,213),
+  vec3(65,99,116),
+  vec3(186,101,45),
+  vec3(255,206,69),
+  vec3(53,231,148),
+  vec3(150,157,169),
+  vec3(97,61,139),
+  vec3(36,61,104),
+  vec3(20,105,126),
+  vec3(129,83,56),
+  vec3(72,140,237),
+  vec3(49,96,65),
+  vec3(9,13,27),
+  vec3(182,215,232),
+  vec3(229,94,31),
+  vec3(250,70,66),
+  vec3(52,61,80),
+  vec3(230,179,96),
+  vec3(37,92,168)
 );
 float spec(vec3 n, vec3 light, float gloss) {
   return pow(max(0.,dot(n,normalize(normalize(light)+vec3(0.,0.,1.)))), gloss);
@@ -100,7 +136,7 @@ vec3 screen() {
 }
 void main() {
   if (joint == 6) {
-    color = vec4(screen(),1.);
+    color = vec4(screen(),opacity);
     return;
   }
   vec3 n = normalize(N);
@@ -121,7 +157,11 @@ void main() {
   vec3 lit = base * tint * light + shine * (gleam + .32*rim) * vec3(1.,.97,.94);
   if (material == 5) lit += (.14 + .14*sin(12.*n.y))*vec3(.85,.9,1.);
   if (material == 8) lit += .72*spec(n,vec3(-.1,.2,1.),12.);
-  color = vec4(lit * shade + .018,1.);
+  if (material == 13 || material == 18 || material == 33) lit += vec3(.44,.28,.12) * (gleam+rim);
+  if (material == 31 || material == 20) lit = base * 1.16;
+  if (material == 28) lit += .22*spec(n,key,28.);
+  if (material == 16) lit = mix(lit,base,.41);
+  color = vec4(lit * shade + .018,opacity);
 }`;
 
 function programFor(gl, mesh) {
@@ -154,8 +194,18 @@ function programFor(gl, mesh) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(mesh, offset), gl.STATIC_DRAW);
   const uniform = name => gl.getUniformLocation(program, name);
-  return { count: header[2], view: uniform("viewScale"), orbit: uniform("orbit"),
-           pose: uniform("pose"), focus: uniform("focus"), display: uniform("displayPose") };
+  // The exporter sorts triangles by component. A single VBO, no per-frame mesh copies.
+  const indices = new Uint32Array(mesh,offset), bytes = new Uint8Array(mesh);
+  const ranges = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const id = bytes[23 + indices[i] * 12] >> 3;
+    if (id !== ranges.at(-1)?.id) ranges.push({id, start:i*4, count:0});
+    ranges.at(-1).count += 3;
+  }
+  return { ranges, view: uniform("viewScale"), orbit: uniform("orbit"),
+           pose: uniform("pose"), target: uniform("target"), shift: uniform("shift"),
+           other: uniform("otherArm"), pulse: uniform("pulse"), opacity: uniform("opacity"),
+           display: uniform("displayPose") };
 }
 
 const limit = (v, min, max) => Math.min(max, Math.max(min, v));
@@ -170,7 +220,9 @@ export class Studio {
     this.controls = root.querySelector("#view-tools");
     this.angles = root.querySelector("#angles");
     this.lens = root.querySelector("#lens-label");
-    this.focus = 0;
+    this.setCamera(cameraPlan("default"));
+    this.currentPart = null;
+    this.turning = false;
     this.selectedView = "default";
     this.motion = matchMedia("(prefers-reduced-motion: reduce)");
     this.state = {};
@@ -197,6 +249,7 @@ export class Studio {
       this.program = programFor(gl, await response.arrayBuffer());
       this.gl = gl;
       this.root.classList.add("interactive");
+      this.root.querySelector("#parts-open").hidden = false;
       this.controls.hidden = this.angles.hidden = false;
       if (!this.observer) {
         this.bind();
@@ -214,6 +267,8 @@ export class Studio {
   fallback() {
     this.gl = null;
     this.root.classList.remove("interactive");
+    this.root.querySelector("#parts-open").hidden = true;
+    this.root.dispatchEvent(new Event("model-unavailable"));
     this.floor.hidden = true;
     this.controls.hidden = this.angles.hidden = this.lens.hidden = true;
     this.hint.textContent = "Static preview · WebGL unavailable";
@@ -235,25 +290,45 @@ export class Studio {
     this.schedule();
   }
 
-  showView(mode) {
+  setCamera(values) {
+    this.camera = values;
+    [this.yaw, this.pitch] = values.slice(3,5);
+    this.zoom = values[7];
+    this.focus = values[8];
+  }
+
+  showView(mode, locate=false) {
     if (!this.gl) return;
-    const lens = mode === "lens";
-    const yaw = lens ? -.11 : mode === "front" ? 0 : -.55;
-    const fromYaw = yaw + Math.atan2(Math.sin(this.yaw - yaw), Math.cos(this.yaw - yaw));
-    this.transition = {
-      start: performance.now(), from: [fromYaw, this.pitch, this.zoom, this.focus],
-      to: [yaw, mode === "default" ? .235 : .08, 1, lens ? 1 : 0],
-    };
+    const to = cameraPlan(mode), from = this.camera.slice();
+    this.locating = locate;
+    if (locate) {
+      const back = ["main","amp","pack"].includes(mode);
+      to.splice(0,7,0,-5,146,back ? 2.7 : mode === "right" ? .52 : -.52,.22,421,423);
+      for (let i = 12; i < to.length; i+=4) if (!to[i]) to[i] = .078;
+    }
+    from[3] = to[3] + Math.atan2(Math.sin(this.yaw - to[3]), Math.cos(this.yaw - to[3]));
+    from[4] = this.pitch;
+    from[7] = this.zoom;
+    this.transition = {start: performance.now(), from, to};
+    this.currentPart = parts.find(p => p.id === mode) || null;
+    this.turning = Boolean(this.currentPart);
+    this.turnAt = performance.now();
     this.selectMode(mode);
     this.controls.querySelectorAll("button").forEach(button => { button.disabled = false; });
     this.schedule();
   }
 
   selectMode(mode) {
+    if (mode === null) this.turning = false;
     this.selectedView = mode;
     this.lens.hidden = true;
     for (const b of this.angles.children) b.setAttribute("aria-pressed", String(b.dataset.camera === mode));
     this.root.classList.toggle("lens-view", mode === "lens");
+  }
+
+  finishTransition() {
+    if (this.transition) this.setCamera(this.transition.to);
+    this.transition = null;
   }
 
   bind() {
@@ -263,20 +338,20 @@ export class Studio {
     canvas.addEventListener("pointerdown", e => {
       if (e.button !== 0 || !this.gl) return;
       canvas.setPointerCapture(e.pointerId);
-      this.transition = null;
+      this.finishTransition();
       this.selectMode(null);
       drag = { x: e.clientX, y: e.clientY, yaw: this.yaw, pitch: this.pitch, id: e.pointerId };
     });
     canvas.addEventListener("pointermove", e => {
       if (drag?.id !== e.pointerId) return;
       this.yaw = drag.yaw - (e.clientX - drag.x) * .009;
-      this.pitch = limit(drag.pitch + (e.clientY - drag.y) * .006, .055, 1.05);
+      this.pitch = limit(drag.pitch + (e.clientY - drag.y) * .006, -1.5, 1.5);
       this.schedule();
     });
     canvas.addEventListener("lostpointercapture", () => { drag = null; });
     const changeView = action => {
-      if (action === "reset") return this.showView("default");
-      this.transition = null;
+      if (action === "reset") return this.showView(this.currentPart?.id || "default",this.locating);
+      this.finishTransition();
       this.selectMode(null);
       if (action === "plus" || action === "minus") {
         this.zoom = limit(this.zoom + (action === "plus" ? .15 : -.15), .7, 1.6);
@@ -290,11 +365,11 @@ export class Studio {
       button.addEventListener("click", () => changeView(button.dataset.view));
     }
     canvas.addEventListener("keydown", e => {
-      if (e.key.startsWith("Arrow")) { this.transition = null; this.selectMode(null); }
+      if (e.key.startsWith("Arrow")) { this.finishTransition(); this.selectMode(null); }
       if (e.key === "ArrowLeft") this.yaw -= .18;
       else if (e.key === "ArrowRight") this.yaw += .18;
-      else if (e.key === "ArrowUp") this.pitch = Math.min(1.05, this.pitch + .1);
-      else if (e.key === "ArrowDown") this.pitch = Math.max(.055, this.pitch - .1);
+      else if (e.key === "ArrowUp") this.pitch = Math.min(1.5, this.pitch + .1);
+      else if (e.key === "ArrowDown") this.pitch = Math.max(-1.5, this.pitch - .1);
       else if (e.key === "Home") changeView("reset");
       else if (e.key === "+") changeView("plus");
       else if (e.key === "-") changeView("minus");
@@ -306,7 +381,7 @@ export class Studio {
     document.addEventListener("visibilitychange", () => this.schedule());
   }
 
-  // Polling status should not redraw an idle 126k-triangle mesh four times a second.
+  // Polling should not redraw an idle mesh four times a second.
   update(next) {
     if (Object.keys(next).some(key => this.state[key] !== next[key])) {
       Object.assign(this.state, next);
@@ -333,7 +408,7 @@ export class Studio {
     this.floor.height = this.canvas.height;
     ctx.scale(this.floor.width / width, this.floor.height / height);
     ctx.translate(width / 2, height / 2 + scale * 143 * Math.cos(pitch));
-    const tilt = Math.sin(pitch);
+    const tilt = Math.max(.012, Math.sin(pitch));
     ctx.scale(scale, scale * tilt);
     for (const [radius, alpha] of [[148, .32], [152, .15], [168, .10]]) {
       ctx.beginPath();
@@ -379,23 +454,43 @@ export class Studio {
     if (!gl || !this.width || !this.height || document.hidden) return;
     if (this.transition) {
       const {start, from, to} = this.transition;
-      const k = this.motion.matches ? 1 : ease((now-start)/650);
-      [this.yaw, this.pitch, this.zoom, this.focus] = from.map((value,i) => value + (to[i]-value)*k);
+      const k = this.motion.matches ? 1 : ease((now-start)/820);
+      this.setCamera(from.map((value,i) => value + (to[i]-value)*k));
       if (k >= 1) this.transition = null;
     }
-    const { width, height, yaw, pitch, zoom, focus, program: p } = this;
-    const normalScale = Math.min(width / 374, height / (382 + 34 * Math.sin(pitch)));
-    const lensScale = Math.min(width / 157, height / 146);
-    const scale = (normalScale + (lensScale-normalScale)*focus) * zoom;
+    const { width, height, pitch, zoom, focus, program: p } = this;
+    const part = this.currentPart?.id;
+    const animate = this.turning && !this.motion.matches && !this.transition;
+    const swing = animate ? Math.sin((now-this.turnAt)*.0011) : 0;
+    const yaw = this.yaw + swing * (part === "inside" || part === "explode" ? .19 : .37);
+    if (this.transition) this.turnAt = now;
+    const frameWidth = part && width < 580 ? width * .93 : width;
+    const frameHeight = part && width >= 580 ? height * .935 : height;
+    const scale = Math.min(frameWidth / this.camera[5], frameHeight / this.camera[6]) * zoom;
     if (!this.transition && this.selectedView === "lens") {
+      this.lens.style.left = "50%";
+      this.lens.classList.remove("below");
+      this.lens.querySelector("span").textContent = "ESP32-CAM";
       // Lens centre in the actual assembly is (0, -38.5, 283) mm.
       this.lens.hidden = false;
       this.lens.style.top = (height/2 - scale*(32*Math.cos(pitch) - 34.5*Math.sin(pitch))) + "px";
       this.lens.style.width = this.lens.style.height = Math.round(scale*10) + "px";
     }
+    if (this.locating && this.currentPart && !this.transition) {
+      const [x,y,z] = this.currentPart.view;
+      const dx=x-this.camera[0], dy=y-this.camera[1];
+      const px=width/2+scale*(dx*Math.cos(yaw)+dy*Math.sin(yaw));
+      const py=height/2-scale*((z-this.camera[2])*Math.cos(pitch)+(dy*Math.cos(yaw)-dx*Math.sin(yaw))*Math.sin(pitch));
+      this.lens.hidden = false;
+      this.lens.querySelector("span").textContent = this.currentPart.title;
+      this.lens.style.left = px+"px";
+      this.lens.style.top = py+"px";
+      this.lens.style.width = this.lens.style.height = Math.max(18,Math.min(90,scale*this.currentPart.view[5]*.68))+"px";
+      this.lens.classList.toggle("below", py < 106);
+    } else if (this.selectedView !== "lens") this.lens.hidden=true;
     this.floor.style.opacity = String(1-focus);
     const view = [this.canvas.width, this.canvas.height, width, height, yaw, pitch, zoom].join("/");
-    if (this.lastView !== view) {
+    if (focus < 1 && this.lastView !== view) {
       this.ground(scale);
       this.lastView = view;
     }
@@ -406,7 +501,7 @@ export class Studio {
     const arm = !waving ? 0 : reduced ? 1.25 : lift * (this.greeting ? 1.55 : 2.15 - .38 * Math.cos(16 * t));
     const { emotion, moving, listening, speaking } = this.state;
     const thinking = this.state.thinking || emotion === "thinking";
-    const face = waving ? 1 : thinking ? 2 : ({ happy: 1, confused: 3, alert: 4, sad: 5 }[emotion] || 0);
+    const face = animate && part === "oled" ? Math.floor(now/2300)%6 : waving ? 1 : thinking ? 2 : ({ happy: 1, confused: 3, alert: 4, sad: 5 }[emotion] || 0);
     const blink = now % 4500;
     const eyes = reduced ? 1 : 1 - ease(blink / 90) * ease((200 - blink) / 90);
     const speech = speaking && !reduced ? 1.2 + Math.sin(now * .021) : 0;
@@ -416,14 +511,41 @@ export class Studio {
     if (moving && !reduced) this.spin -= Math.min(now - (this.lastFrame || now), 65) * .004;
     this.lastFrame = now;
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniform1f(p.focus, focus);
+    const panAngle = part === "pan" ? swing * .75 : (-.11 - .17*lift)*(part ? 0 : 1);
+    const tiltAngle = part === "tilt" ? swing * .4 : nod;
+    gl.uniform3f(p.target, this.camera[0],this.camera[1],this.camera[2]);
+    gl.uniform1f(p.other, part === "right" ? .62*swing : 0);
+    gl.uniform1f(p.pulse, animate && part === "speaker" ? Math.sin(.032*now) : 0);
     gl.uniform2f(p.view, scale * 2 / width, scale * 2 / height);
     gl.uniform2f(p.orbit, yaw, pitch);
-    gl.uniform4f(p.pose, -.11 - .17 * lift, nod, arm, this.spin);
+    gl.uniform4f(p.pose, panAngle, tiltAngle, part === "left" ? swing*.62 : arm, this.spin);
     gl.uniform4f(p.display, eyes, face, speech, gaze);
-    gl.drawElements(gl.TRIANGLES, p.count, gl.UNSIGNED_INT, 0);
+    // Opaque solids first. Faded covers use depth testing without obscuring the interior.
+    const drawLayer = range => {
+      const k = 9 + 4*range.id, c = this.camera;
+      gl.uniform3f(p.shift, c[k], c[k+1], c[k+2]);
+      gl.uniform1f(p.opacity, c[k+3]);
+      gl.drawElements(gl.TRIANGLES, range.count, gl.UNSIGNED_INT, range.start);
+    };
+    let translucent = false;
+    for (const range of p.ranges) {
+      const a = this.camera[12 + 4*range.id];
+      if (a >= .999) drawLayer(range);
+      else if (a > .001) translucent = true;
+    }
+    if (translucent) {
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      for (const range of p.ranges) {
+        const a = this.camera[12 + 4*range.id];
+        if (a > .001 && a < .999) drawLayer(range);
+      }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
 
-    if (this.transition || (!reduced && (waving || moving || thinking || speaking || blink < 210))) {
+    if (this.transition || animate || (!reduced && (waving || moving || thinking || speaking || blink < 210))) {
       this.schedule();
     } else if (!reduced) {
       this.idle = setTimeout(() => this.schedule(), 4500 - blink);

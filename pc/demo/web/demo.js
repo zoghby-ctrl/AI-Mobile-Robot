@@ -1,6 +1,7 @@
 import { Conversation } from "./conversation.mjs";
 import { FaceLink } from "./face-link.mjs";
 import { LocalAudio } from "./voice.mjs";
+import { hardwareTour } from "./hardware.mjs";
 import { Studio } from "./studio.mjs";
 
 const website = document.documentElement.hasAttribute("data-hosted") ? await import("./site.mjs") : null;
@@ -90,7 +91,7 @@ const speech = window.speechSynthesis;
 let micAvailable = false;
 
 function enlarge(value) {
-  if (value) showSheet(null);
+  if (value && document.querySelector("#parts").hidden) showSheet(null);
   app.classList.toggle("expanded", value);
   expand.setAttribute("aria-pressed", String(value));
   expand.querySelector("use").setAttribute("href", value ? "#i-collapse" : "#i-expand");
@@ -99,8 +100,12 @@ function enlarge(value) {
 }
 expand.addEventListener("click", () => enlarge(!app.classList.contains("expanded")));
 
-const tabs = Array.from(document.querySelectorAll("#guide-open, #settings-open, #route-open"));
+const partsOpen = document.getElementById("parts-open");
+let tour;
+const tabs = Array.from(document.querySelectorAll("#guide-open, #settings-open, #route-open, #parts-open"));
 function showSheet(active) {
+  stopSample();
+  if (partsOpen.getAttribute("aria-expanded") === "true" && active !== partsOpen) tour?.close();
   for (const tab of tabs) {
     const sheet = document.getElementById(tab.getAttribute("aria-controls"));
     sheet.hidden = tab !== active;
@@ -112,6 +117,12 @@ function showSheet(active) {
   if (active) {
     session?.stop();
     enlarge(false);
+    if (active === partsOpen) {
+      tour?.open();
+      if (matchMedia("(max-width: 920px)").matches) window.scrollTo(0,0);
+      panel.querySelector("#parts [data-close]").focus({preventScroll:true});
+      return;
+    }
     if (matchMedia("(max-width: 920px)").matches) panel.scrollIntoView({block:"start"});
     panel.querySelector(".sheet:not([hidden]) [data-close]").focus({preventScroll:true});
   }
@@ -501,6 +512,19 @@ async function ask(text, source) {
         if (matchMedia("(max-width: 920px)").matches) window.scrollTo(0, 0);
       });
       article.append(focus);
+    }
+    const hardwareId = {boards:"main",distance:"sonar",display:"oled",speaker:"speaker",
+      mic:"mic",wheels:"drive",pieces:"explode",camera:"camera",expressions:"oled"}[result.topic];
+    if (hardwareId && studio.gl) {
+      const partLink = document.createElement("button");
+      partLink.className = "show-lens";
+      partLink.append(icon("cube"), "Inspect in 3D");
+      partLink.addEventListener("click", () => {
+        showSheet(partsOpen);
+        document.querySelector('[data-tour-lang="'+language+'"]').click();
+        document.querySelector('[data-part="'+hardwareId+'"]').click();
+      });
+      article.append(partLink);
     }
     if (localPlayback && result.speech_id) {
       const replay = document.createElement("button");
@@ -912,6 +936,7 @@ voiceToggle.addEventListener("click", () => {
   readAloud.click();
 });
 stop.addEventListener("click", async () => {
+  stopSample();
   generation++;
   cancelInput();
   cancelReply();
@@ -928,6 +953,75 @@ stop.addEventListener("click", async () => {
     message("DEMO", error.message, "note");
   }
 });
+tour = hardwareTour(studio, () => showSheet(partsOpen), () => showSheet(null), () => {
+  cancelInput();
+  cancelReply();
+  cancelWave();
+});
+// Only play the pre-rendered, loudness-matched samples included in this build.
+const audition = document.querySelector("#audition");
+const sampleLine = document.querySelector("#sample-line");
+const sampleState = document.querySelector("#sample-state");
+let sampleTrack = null, sampleTimer, sampleButton;
+function stopSample() {
+  clearTimeout(sampleTimer);
+  if (sampleTrack) {
+    sampleTrack.onended = null;
+    sampleTrack.pause();
+    sampleTrack = null;
+  }
+  if (sampleButton) {
+    sampleButton.textContent = "Play " + sampleButton.dataset.label;
+    sampleButton.removeAttribute("aria-pressed");
+    sampleButton = null;
+  }
+  sampleState.textContent = "";
+}
+if (document.documentElement.hasAttribute("data-audition")) {
+  audition.hidden = false;
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopSample(); });
+  sampleLine.onchange = () => {
+    stopSample();
+    setText("#sample-words", sampleLine.value === "mic"
+      ? "جنب العدسة فيه ميكروفون صغير. ده اللي بيلقط صوتك وإنت بتتكلم."
+      : "إزيكم يا جماعة؟ أنا الروبوت بتاع الفريق. تحبوا تشوفوني وأنا بسلّم عليكم؟");
+  };
+  sampleLine.onchange();
+  for (const button of audition.querySelectorAll("[data-sample]")) {
+    button.dataset.label = button.textContent.slice(5);
+    button.onclick = () => {
+      const stopping = sampleButton === button;
+      stopSample();
+      if (stopping) return;
+      session?.stop();
+      cancelInput();
+      cancelReply();
+      sampleButton = button;
+      button.textContent = "Stop";
+      button.setAttribute("aria-pressed","true");
+      const both = button.dataset.sample === "both";
+      const play = letter => {
+        const key = sampleLine.value + "-" + letter;
+        const speaker = letter === "a" ? "yasmin" : "keme";
+        const track = new Audio(window.ECU_SAMPLES?.[key] || "/speech/ar-" + speaker + "_" + sampleLine.value + ".wav");
+        sampleTrack = track;
+        sampleState.textContent = "Playing " + letter.toUpperCase();
+        track.onended = () => {
+          if (track !== sampleTrack) return;
+          if (both && letter === "a") sampleTimer = setTimeout(() => play("b"), 750);
+          else stopSample();
+        };
+        track.play().catch(() => {
+          if (sampleTrack !== track) return;
+          stopSample();
+          sampleState.textContent = "Could not play this clip. Try again.";
+        });
+      };
+      play(both ? "a" : button.dataset.sample);
+    };
+  }
+  if (location.hash === "#voices") showSheet(document.querySelector("#settings-open"));
+}
 setupVoice();
 renderConversationControls();
 poll();

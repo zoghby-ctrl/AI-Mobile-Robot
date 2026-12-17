@@ -71,7 +71,10 @@
           <div class="eyebrow"><i></i><span id="source">Laptop simulator</span></div>
           <h1 id="model-name">Mobile Robot</h1>
         </div>
-        <button class="square" id="expand" aria-label="Expand preview" title="Expand preview" aria-pressed="false"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
+        <div class="stage-actions">
+          <button id="parts-open" aria-expanded="false" aria-controls="parts" hidden><svg aria-hidden="true"><use href="#i-cube"/></svg>Parts</button>
+          <button class="square" id="expand" aria-label="Expand preview" title="Expand preview" aria-pressed="false"><svg aria-hidden="true"><use href="#i-expand"/></svg></button>
+        </div>
       </div>
       <div class="scene">
         <canvas id="floor" aria-hidden="true"></canvas>
@@ -82,6 +85,12 @@
           <button class="square" aria-label="Zoom out" title="Zoom out" data-view="minus"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
           <button class="square" aria-label="Rotate 45 degrees" title="Rotate 45 degrees" data-view="turn"><svg aria-hidden="true"><use href="#i-turn"/></svg></button>
           <button class="square" aria-label="Reset view" title="Reset view" data-view="reset"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+        </div>
+        <div id="part-modes" hidden>
+          <button class="square" data-step="-1" aria-label="Previous part"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <div><span id="component-number"></span><strong id="component-name"></strong></div>
+          <button class="square" data-step="1" aria-label="Next part"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button id="tour-play">Play tour</button>
         </div>
         <div id="lens-label" hidden><span>ESP32-CAM</span></div>
         <div id="angles" role="group" aria-label="Model views" hidden>
@@ -147,6 +156,34 @@
         </div>
       </div>
 
+      <section class="sheet" id="parts" aria-labelledby="parts-title" hidden>
+        <header>
+          <div class="heading"><svg aria-hidden="true"><use href="#i-cube"/></svg><h2 id="parts-title">Inside the robot</h2></div>
+          <button class="square" aria-label="Close parts" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </header>
+        <div class="part-intro">
+          <div class="section-label">
+            <span id="part-index"></span>
+            <div class="languages" role="group" aria-label="Tour language">
+              <button data-tour-lang="ar" aria-pressed="true">AR</button>
+              <button data-tour-lang="en" aria-pressed="false">EN</button>
+            </div>
+          </div>
+          <h3 id="part-title" aria-live="polite"></h3>
+          <div class="part-line"><div id="part-place"></div><button id="locate-part" hidden>Locate</button></div>
+          <p id="part-caption"></p>
+        </div>
+        <div id="part-list" role="group" aria-label="Components"></div>
+        <div class="part-footer">
+          <div>
+            <button class="square" id="part-spin" aria-label="Rotate component"><svg aria-hidden="true"><use href="#i-turn"/></svg></button>
+            <button data-step="-1" aria-label="Previous component" class="square"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button data-step="1" aria-label="Next component" class="square"><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button id="part-play" aria-pressed="false">Play tour</button>
+          </div>
+          <p id="part-note"></p>
+        </div>
+      </section>
       <section class="sheet" id="guide" aria-labelledby="guide-title" hidden>
         <header><h2 id="guide-title">Guided rehearsal</h2><button class="square" aria-label="Close rehearsal" title="Close rehearsal" data-close><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
         <div class="sheet-content">
@@ -176,6 +213,24 @@
           <p id="voice-description">Choose AR or EN before recording. Check the transcript before sending.</p>
           <label class="switch" id="read-aloud-option" hidden><span id="read-aloud-label">Read replies aloud</span><input type="checkbox" id="read-aloud"></label>
           <p id="no-voice">No Egyptian Arabic playback voice is available. Replies appear as text.</p>
+          <section id="audition" aria-labelledby="audition-title" hidden>
+            <h3 id="audition-title">Compare Egyptian voices</h3>
+            <label>Line <select id="sample-line">
+              <option value="greeting">Greeting</option>
+              <option value="mic">Microphone</option>
+            </select></label>
+            <p lang="ar-EG" dir="rtl" id="sample-words"></p>
+            <div class="sample-controls">
+              <button data-sample="a" type="button">Play A</button>
+              <button data-sample="b" type="button">Play B</button>
+              <button data-sample="both" type="button">Play both</button>
+            </div>
+            <p id="sample-state" role="status"></p>
+            <details><summary>Reveal voices</summary>
+              <p>A · VoiceTut (Yasmin)<br>B · <a href="https://huggingface.co/Rabe3/kemetone" target="_blank" rel="noopener">KemeTone</a></p>
+            </details>
+            <p>The comparison only plays samples. Yasmin speaks every Arabic reply and tour stop.</p>
+          </section>
           <h3>OLED display</h3>
           <div id="oled-controls" hidden>
             <p>Choose the DevKit running RobotDirect. Close Serial Monitor and the voice app first. USB mirrors the face only.</p>

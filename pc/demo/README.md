@@ -18,6 +18,26 @@ For the prompt labels or single recording mode, choose **AR** or **EN**. Each of
 - **Presentation** starts with **قدم المشروع** or **Present the project**. Follow with **فين الذكاء الاصطناعي؟** or **Where is the AI?** The laptop runs pretrained models and uses examples and answers written by the team. The project does not retrain the models.
 - **Project** covers the simulator, physical motion, electronics and design. The 37-piece kit uses 27 black, five white and five orange pieces from 22 designs. The original 55-piece quote covered extra copies. **Camera** explains the ESP32-CAM and locates it on the model. The **Lens** control opens the same view without using your webcam.
 
+## Inspect the hardware
+
+Choose **Parts** to fade the shell. Select a component and choose **Locate** for its installed position or **Close-up** for an isolated view. Drag to orbit, use Page Up and Page Down to switch parts, or choose **Play tour**. The last view separates the assembly. Choose **AR** or **EN** for captions. The single-file edition also plays recorded tour narration.
+
+The CAD body comes from the same square-grille assembly. The battery, boards and cable routes are a placement study. Confirm the physical fit on the bench. See [model notes](../../tools/model/README.md).
+
+### Build the portable file
+
+Start with the [prepared website voices](site/README.md) and Node.js. Choose an output directory with room for the audio clips. The Arabic step copies the reviewed Yasmin recordings. Use the Kokoro interpreter for English. The last step reads the prepared replies from the hosted build. The optional FFmpeg executable compresses the audio. Omit its flag to preserve WAV.
+
+~~~powershell
+$clips = Join-Path $env:ECU_VOICE_HOME "prototype-build"
+python -m pc.demo.site.render_tour $clips ar
+& "$env:ECU_VOICE_HOME\venv\Scripts\python.exe" -m pc.demo.site.render_tour $clips en
+python -m pc.demo.site.portable "$clips\ECU Robot Lab.html" $clips --ffmpeg "$clips\ffmpeg.exe"
+node --test pc/demo/hardware.test.mjs
+~~~
+
+Remove an obsolete generated clip from the cache before regenerating it after a script change. Open the single HTML file in a WebGL 2 browser. It has no server dependency, microphone access or USB control.
+
 ## Rehearse in this order
 
 Drag the [Blender assembly](../../mechanical/cad/Robot-assembly.blend) to orbit it. Use the view controls for zoom, rotation and reset. With the canvas focused, arrow keys orbit, + and − zoom, and Home resets the view. Expand the stage to present the robot and press Escape to return. Browsers without WebGL 2 show a still render. The model, poster and fonts are [bundled locally](../../tools/model/README.md).
@@ -57,7 +77,7 @@ Use the tag from `ollama list`. To rehearse a real connection failure, add `--ol
 
 The Windows launcher looks for the voice environment under `ECU_VOICE_HOME`, a local path in `build/voice-home.txt`, or `%LOCALAPPDATA%\ECU-Robot-Voice`, in that order. Use a trusted installation. The small microphone button captures up to five seconds from the browser microphone. Tap it again to finish early. Whisper runs on the laptop and puts the transcript in the text field. Check short Arabic phrases carefully before pressing **Send**. Audio input stays in memory. Only submitted text can trigger a simulator action.
 
-With local voice installed, the first submitted prompt plays its reply. English uses Kokoro Heart. [KemeTone](site/README.md) speaks prepared Egyptian Arabic replies when installed. Microsoft Hoda is the fallback. Use **Voice on** to mute automatic playback or click the speaker by any reply to replay or stop it. **Stop** also cancels recording and playback. When Whisper is absent, browser dictation is optional and asks for consent before using a speech provider. Captions and typed input work without speech software.
+With local voice installed, the first submitted prompt plays its reply. English uses Kokoro Heart. [VoiceTut’s Yasmin](site/README.md) speaks prepared Egyptian Arabic replies. Older installations can use KemeTone or Microsoft Hoda as a fallback. Use **Voice on** to mute automatic playback or click the speaker by any reply to replay or stop it. **Stop** also cancels recording and playback. When Whisper is absent, browser dictation is optional and asks for consent before using a speech provider. Captions and typed input work without speech software.
 
 The [USB voice controller](../robot_voice/README.md) is a separate tool for the DevKit microphone. Disconnect the OLED in the browser before using that application.
 

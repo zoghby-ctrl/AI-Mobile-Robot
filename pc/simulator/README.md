@@ -1,4 +1,4 @@
-# Laptop robot simulator (issue #21)
+# Laptop robot simulator
 
 Python 3.11+ and its standard library are enough. The simulator listens on 127.0.0.1:8765 and stores its state in memory.
 

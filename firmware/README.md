@@ -6,7 +6,7 @@ For [RobotUSB](Board-sketches/RobotUSB/RobotUSB.ino), use the [RD6 guide](../doc
 
 ## RobotDirect 04
 
-Start with the [offline checkout](../docs/hardware/ROBOT-CHECK.md) and the [updated power and pin guide](main-controller/README.md). The current build uses one ESP32-WROOM DevKit, three servos, an SPI OLED, a digital mic and an ultrasonic range sensor. The lens is decorative. No camera software or enable GPIO is needed.
+Start with the [offline checkout](../docs/hardware/ROBOT-CHECK.md) and the [updated power and pin guide](main-controller/README.md). RD4 uses one ESP32-WROOM DevKit, three servos, an SPI OLED, a digital mic and an ultrasonic range sensor. The lens is decorative. No camera software or enable GPIO is needed.
 
 ## Flash once by USB
 

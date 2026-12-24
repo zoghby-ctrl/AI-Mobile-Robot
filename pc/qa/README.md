@@ -1,4 +1,4 @@
-# Offline acceptance check (issue #31)
+# Offline acceptance check
 
 Independent black-box checks for the hardware-free loopback demo. They use only
 HTTP (`POST /heartbeat`, `POST /command`, `GET /status`) as defined in

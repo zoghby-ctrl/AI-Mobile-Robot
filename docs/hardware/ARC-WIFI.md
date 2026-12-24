@@ -2,38 +2,20 @@
 
 For a stationary presentation, follow the [battery-free guide](SHOWCASE.md). The wheels previously reversed on USB loss. Keep motor and servo power disconnected until the fault has been resolved and independently verified.
 
-## Motion finale reference
+## Scope and compatibility
 
-Run **scripts/windows/ARC-Finale.cmd** with both boards on laptop USB, Uno first. Begin with battery removed, switch off, V5 and charger out, damaged ultrasonic disconnected, screen secured, all wheels clear on a stable stand, and centered joints free. Close other robot consoles. The servo connections are G16 for the head and G33 for the right arm. Keep the cutoff accessible. At READY use only the switched battery connector with the switch off. Switch on and cut power for any unexpected motion or binding.
+The laptop handles speech and local inference. ArcEyes sends display cues to RobotFaceUno. Use the [hardware guide](README.md) to match the sketches to your boards.
 
-Press **Space** once while stationary for both wheel channels, wave, head turn and speech. Escape cancels. Cut motor power immediately after the gestures and leave USB in for conversation. Green means speak, amber means thinking, purple means talking. Say goodbye to finish. Enter starts another conversation. The T option skips all motion. Disconnect the battery before closing the window or removing USB. The motion sequence is single-use per boot. To repeat, with the battery disconnected close the console, reset the ESP32 and relaunch.
+### Motion tests are suspended
 
-The finale replaces the earlier A/B checkout interface described below. USB commands use a one-use token per stage. Wi-Fi driving is locked. No voice prompt can start the motors. The laptop supplies the microphone, speaker and local Qwen inference.
+The HC-SR04 showed signs of damage after a polarity reversal. Leave it disconnected. The USB finale and earlier wheel tests are retained as engineering references. The reported pin levels do not establish that the physical wheels stop safely. Do not run these tests on the prototype while the fault is unresolved.
 
-## Earlier wireless setup
-
-The laptop runs Ollama, speech recognition, the microphone and the speaker. ARC's ESP32 runs a private access point and sends eye cues to the Uno. The Uno draws the face. The two boards need a ground wire and a signal wire inside ARC. The current build also has a manual wheel controller. The greeter sends no wheel commands. Servos remain disabled.
-
-## Wheel controller installed on 2026-12-23
-
-**Isolated motor pair test.** The HC-SR04 was powered with reversed polarity and showed signs of damage. Keep the module disconnected and its four loose leads individually insulated. The previous sonar-gated forward test issued no pulse. Do not use floor driving with the range sensor out of service.
-
-The separate USB-only raised-wheel check in `pc/robot_voice/wheel_stand.py` requires all four wheels clear on a stable support, a secured screen, isolated servos, disconnected charger and V5, and the operator at the cutoff. Keep both USB cables in place until motor power is off and the battery disconnected. Open and close the port only while motor power is disconnected. This check uses no sonar. Channel A and then B each require a fresh keypress, once per boot, with no automatic retry. Each receives at most one 100 ms sequence. The second pair stays disabled if the first output fails its pin check. An output report is not evidence of actual rotation. Log file `build/arc-stand.log`. Cut power immediately in case of unexpected movement.
-
-**Wi-Fi wheel control remains in DRIVER_CHECK.** The wired bench checkout is separate. The operator reported both enables measured LOW at the driver during startup and ESP32 USB loss with motors disconnected, with signal pins and common ground checked. No persistent approval was written. The ESP32 cannot independently verify that wiring.
-
-The USB bench test in `pc/robot_voice/wheel_bench.py` requires a stable raised chassis, four clear wheels, secured TFT, isolated servos, an operator at the physical cutoff and no charging or external ESP32 V5 connection. Open and close the serial port only with motor power disconnected. The USB host performs a fresh LOW check and a range check, then a short-lived, single-use handshake. A second range check runs on the board before a single 100 ms forward pulse. A successful start consumes the test for this boot. No automatic retries. The log in `build/arc-wheel-session.log` reports the commanded pulse and pin state. Wheel rotation and physical stopping require observation. Cut power immediately for any unintended motion.
-
-The earlier USB-only check showed both enable pins LOW through 40,249 samples, including the G27 preview. The operator saw the TFT change. Windows could not read COM8 during that preview. The updated bench firmware reported LOW through 48,536 samples before the first bench session.
-
-With motors physically disconnected, have the actual ENA and ENB posts, independent pull-downs, and ground return checked at the L298N. Verify that both enables stay LOW at driver power transitions and controller power loss. The ESP32-side resistors cannot hold the driver disabled if a signal lead comes off. See the [L298 application notes](https://www.st.com/resource/en/datasheet/l298.pdf#page=9).
-
-The Wi-Fi status query is `WHEELS`. USB `!` and Wi-Fi `STOP` cancel pending requests and stop output. A single direction request requires a matching one-use response within 650 ms. Output is limited to a 100 ms hardware sequence with a one-second cooldown. Forward and turn requests also require a fresh front distance of at least 600 mm. The front sensor cannot check behind the robot. There is no automatic driving.
+The [stationary display procedure](SHOWCASE.md) works without the range sensor or actuator power. See the [fault record](SHOWCASE.md#unresolved-wheel-fault) before reviewing any earlier motion procedures.
 
 ## First use
 
 1. Keep the battery, wheel and servo feeds physically disconnected and the external ESP32 V5 lead isolated. Leave the old OLED wires disconnected and insulate loose ends individually. Keep the two soldered Uno power wires separately insulated, even when USB is powering the Uno.
-2. For pairing, connect the ESP32 to laptop USB. Close Serial Monitor. In CMD in this folder, run `scripts/windows/Start-ARC-WiFi.cmd pair`. Copy the password privately. You can retrieve the same password later. Do not change networks until you have these instructions saved locally.
+2. For pairing, connect the ESP32 to laptop USB. Close Serial Monitor. In Command Prompt at the repository root, run `scripts/windows/Start-ARC-WiFi.cmd pair`. Copy the password privately. You can retrieve the same password later. Do not change networks until you have these instructions saved locally.
 3. Disconnect both USB cables, power bank and all other power before wiring. Use only the matching ArcEyes and RobotFaceUno builds.
 4. Connect ESP32 **GND** to a free Uno **GND** first. If the TFT blocks the socket, stop and identify an accessible ground before proceeding. Never wedge a wire under a shield pin or identify ground by wire color alone.
 5. Connect **G27 → 220 Ω → 330 Ω → SCL**. SCL and A5 are the same electrical input on the Uno R3. Use one socket only. With USB on the left viewed from the component side, SCL is the outermost socket beside SDA on the digital row. Check the label. Use red-red-brown-gold and orange-orange-brown-gold in series. Insulate the joints. No resistor branch goes to ground. No 5V, VIN, SDA, RX or TX link.
@@ -43,7 +25,7 @@ The Wi-Fi status query is `WHEELS`. USB `!` and Wi-Fi `STOP` cancel pending requ
 
 ![Two connections and plug clearance](../../mechanical/RD6-Uno-carrier/ARC-wireless.svg)
 
-## Commands in this folder
+## Commands from the repository root
 
 | CMD | What to expect |
 | --- | --- |
@@ -70,4 +52,4 @@ The ESP32 listens on 192.168.4.1 port 8247 for a single client. It accepts ARC?,
 
 G27 is open drain with a weak internal 3.3 V pull-up. The Uno samples ADC5 with its pull-up off. This custom one-way link uses 3, 6, 9 or 12 ms high in each 25 ms period. The series resistors limit current. They do not convert a 5 V signal to 3.3 V. Do not connect an I²C device or any pull-up to 5 V. See the [Uno R3 pinout](https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf).
 
-The earlier USB greeter and USB motion console require RD6 on the main board. Preserve the backups in the voice drive's ARC-backups folder. The earlier unexpected reversal on USB loss still needs a hardware investigation. Do not enable motor power.
+The earlier USB greeter and USB motion console require RD6 on the main board. The earlier unexpected reversal on USB loss still needs a hardware investigation. Do not enable motor power.

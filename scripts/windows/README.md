@@ -2,6 +2,8 @@
 
 For the offline simulator, open [Start-demo.cmd](../../Start-demo.cmd) in the repository root. For the scripts below, open this folder in Explorer or run the script from this directory in Command Prompt. The [voice setup](../../pc/robot_voice/README.md) covers the optional local dependencies.
 
+The launchers use the same voice directory as setup, `%LOCALAPPDATA%\ECU-Robot-Voice`. An explicit `ECU_VOICE_HOME` takes precedence over the local `build/voice-home.txt` override. The stationary display client checks the original Uno identity and falls back to a laptop display on other machines. Motion utilities are specific to the original bench hardware.
+
 > [!WARNING]
 > Unexpected wheel reversal occurred on USB loss. Disconnect battery, charger, motor and servo power. Leave the damaged ultrasonic sensor disconnected. Motion scripts are retained for engineering review.
 

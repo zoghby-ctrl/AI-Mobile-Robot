@@ -6,9 +6,9 @@
 
 The RD6 firmware drives four direction inputs. It has no control of ENA or ENB. If the driver remains enabled while the ESP32 loses power, the inputs may no longer have defined levels. This is one possible explanation for the reversal. A software stop cannot keep an unpowered controller in charge. Have the lab check the actual driver, jumpers, power paths and common ground before any wheel power returns. For an L298N, both enables need a hardware default LOW through reset and controller power loss. The [L298 datasheet, pages 4 and 9](https://www.st.com/resource/en/datasheet/l298.pdf#page=9) specifies LOW to disable the bridges and for supply transitions. Verify that behavior with the motors disconnected and working test equipment. Do not short an enable strapped to 5 V to ground or confuse the enable links with the regulator jumper.
 
-**Laptop only** — Open [Start-TA-Demo.cmd](Start-TA-Demo.cmd) and type `talk` or a question. Both can run with the robot fully unplugged. Ask “Who are you?” to hear “I'm ARC, the ECU robot.” The name is fixed locally. General questions go to Qwen. Say “goodbye” to end the conversation.
+**Laptop only** — Open [Start-TA-Demo.cmd](scripts/windows/Start-TA-Demo.cmd) and type `talk` or a question. Both can run with the robot fully unplugged. Ask “Who are you?” to hear “I'm ARC, the ECU robot.” The name is fixed locally. General questions go to Qwen. Say “goodbye” to end the conversation.
 
-**Visitor mode** — Close Serial Monitor and any other robot console. Keep the wheel and servo feeds physically disconnected and the ESP32 external V5 lead disconnected and insulated. Connect both the ESP32 and the Uno with its correctly seated TFT to laptop USB data ports. No jumper is needed between boards. Power only the verified sensor branch via its switched buck. Open [Start-Greeter.cmd](Start-Greeter.cmd) and wait for **Ready**. This mode has no wheel or servo commands.
+**Visitor mode** — Close Serial Monitor and any other robot console. Keep the wheel and servo feeds physically disconnected and the ESP32 external V5 lead disconnected and insulated. Connect both the ESP32 and the Uno with its correctly seated TFT to laptop USB data ports. No jumper is needed between boards. Power only the verified sensor branch via its switched buck. Open [Start-Greeter.cmd](scripts/windows/Start-Greeter.cmd) and wait for **Ready**. This mode has no wheel or servo commands.
 
 The face starts directly with idle eyes. Blue is idle, green means the laptop mic is listening, amber means speech recognition or Qwen is processing and purple means the laptop is speaking. The Uno's test card is available on request only. Press Enter or Esc in the terminal to stop the greeter before unplugging the boards. Switch the sensor supply off first.
 
@@ -16,16 +16,16 @@ The face starts directly with idle eyes. Blue is idle, green means the laptop mi
 
 After 12 consecutive missing readings the two-board greeter requests a diagnostic pulse. A persistent **G35=no-rise** means the ESP32 saw no rising edge. With all power off, check the Wago feed, common ground, G14 trigger lead and G35 divider connection. Avoid moving the exposed divider or letting its leads touch. Keep the mic off G35. A working buck light alone cannot confirm voltage at the sensor. Use working meter leads for electrical checks.
 
-Press **G** once without Enter at idle to test the greeting, eyes and audio. From the project directory, `Start-Greeter.cmd test` gives the same single test on startup. Both return to automatic waiting after the conversation. A manual greeting does not verify proximity detection.
+Press **G** once without Enter at idle to test the greeting, eyes and audio. From the project directory, `scripts/windows/Start-Greeter.cmd test` gives the same single test on startup. Both return to automatic waiting after the conversation. A manual greeting does not verify proximity detection.
 
-For manual controls and local chat use [Start-TA-Demo.cmd](Start-TA-Demo.cmd) instead. The laptop hosts local Qwen 3 4B Instruct, Whisper and Windows audio. RD6 runs on the main ESP32. The Uno draws the eyes.
+For manual controls and local chat use [Start-TA-Demo.cmd](scripts/windows/Start-TA-Demo.cmd) instead. The laptop hosts local Qwen 3 4B Instruct, Whisper and Windows audio. RD6 runs on the main ESP32. The Uno draws the eyes.
 
 ## Quick start
 
 | At the prompt | Type | What happens |
 | --- | --- | --- |
 | AI | A question | Local Ollama answers using the laptop speakers |
-| AI | `greet` | Same two-board visitor mode as Start-Greeter.cmd |
+| AI | `greet` | Same two-board visitor mode as scripts/windows/Start-Greeter.cmd |
 | AI or locked USB | `talk` or `talk face` | Hands-free questions in 5-second laptop mic clips. The face uses the Uno or laptop eyes if the Uno is absent. |
 | AI | `usb`, then Enter when safe | Connect the ESP32, check the firmware and start with motion locked |
 | Locked USB | `distance` or `sensor` | Read a new distance in cm or inspect the trigger and echo timing |

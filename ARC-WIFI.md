@@ -4,7 +4,7 @@ For a stationary presentation, follow the [battery-free guide](SHOWCASE.md). The
 
 ## Motion finale reference
 
-Run **ARC-Finale.cmd** with both boards on laptop USB, Uno first. Begin with battery removed, switch off, V5 and charger out, damaged ultrasonic disconnected, screen secured, all wheels clear on a stable stand, and centered joints free. Close other robot consoles. The servo connections are G16 for the head and G33 for the right arm. Keep the cutoff accessible. At READY use only the switched battery connector with the switch off. Switch on and cut power for any unexpected motion or binding.
+Run **scripts/windows/ARC-Finale.cmd** with both boards on laptop USB, Uno first. Begin with battery removed, switch off, V5 and charger out, damaged ultrasonic disconnected, screen secured, all wheels clear on a stable stand, and centered joints free. Close other robot consoles. The servo connections are G16 for the head and G33 for the right arm. Keep the cutoff accessible. At READY use only the switched battery connector with the switch off. Switch on and cut power for any unexpected motion or binding.
 
 Press **Space** once while stationary for both wheel channels, wave, head turn and speech. Escape cancels. Cut motor power immediately after the gestures and leave USB in for conversation. Green means speak, amber means thinking, purple means talking. Say goodbye to finish. Enter starts another conversation. The T option skips all motion. Disconnect the battery before closing the window or removing USB. The motion sequence is single-use per boot. To repeat, with the battery disconnected close the console, reset the ESP32 and relaunch.
 
@@ -33,7 +33,7 @@ The Wi-Fi status query is `WHEELS`. USB `!` and Wi-Fi `STOP` cancel pending requ
 ## First use
 
 1. Keep the battery, wheel and servo feeds physically disconnected and the external ESP32 V5 lead isolated. Leave the old OLED wires disconnected and insulate loose ends individually. Keep the two soldered Uno power wires separately insulated, even when USB is powering the Uno.
-2. For pairing, connect the ESP32 to laptop USB. Close Serial Monitor. In CMD in this folder, run `Start-ARC-WiFi.cmd pair`. Copy the password privately. You can retrieve the same password later. Do not change networks until you have these instructions saved locally.
+2. For pairing, connect the ESP32 to laptop USB. Close Serial Monitor. In CMD in this folder, run `scripts/windows/Start-ARC-WiFi.cmd pair`. Copy the password privately. You can retrieve the same password later. Do not change networks until you have these instructions saved locally.
 3. Disconnect both USB cables, power bank and all other power before wiring. Use only the matching ArcEyes and RobotFaceUno builds.
 4. Connect ESP32 **GND** to a free Uno **GND** first. If the TFT blocks the socket, stop and identify an accessible ground before proceeding. Never wedge a wire under a shield pin or identify ground by wire color alone.
 5. Connect **G27 → 220 Ω → 330 Ω → SCL**. SCL and A5 are the same electrical input on the Uno R3. Use one socket only. With USB on the left viewed from the component side, SCL is the outermost socket beside SDA on the digital row. Check the label. Use red-red-brown-gold and orange-orange-brown-gold in series. Insulate the joints. No resistor branch goes to ground. No 5V, VIN, SDA, RX or TX link.
@@ -47,10 +47,10 @@ The Wi-Fi status query is `WHEELS`. USB `!` and Wi-Fi `STOP` cancel pending requ
 
 | CMD | What to expect |
 | --- | --- |
-| `Start-ARC-WiFi.cmd pair` | Read the local Wi-Fi name and password from the ESP32 over USB. |
-| `Start-ARC-WiFi.cmd` | Eight seconds of blue, green, amber, purple, then blue. No microphone. Check the actual screen. |
-| `Start-ARC-WiFi.cmd talk` | ARC greets you. Speak when the eyes turn green. Amber means thinking, purple means speaking. Say “stop” or press Esc to finish. |
-| `Start-ARC-WiFi.cmd greet` | Optional proximity mode. G starts a greeting manually. Automatic detection requires a powered HC-SR04 with TRIG G14 and protected ECHO G35, common ground and isolated motion feeds. Leave the shared buck off for the eye test. |
+| `scripts/windows/Start-ARC-WiFi.cmd pair` | Read the local Wi-Fi name and password from the ESP32 over USB. |
+| `scripts/windows/Start-ARC-WiFi.cmd` | Eight seconds of blue, green, amber, purple, then blue. No microphone. Check the actual screen. |
+| `scripts/windows/Start-ARC-WiFi.cmd talk` | ARC greets you. Speak when the eyes turn green. Amber means thinking, purple means speaking. Say “stop” or press Esc to finish. |
+| `scripts/windows/Start-ARC-WiFi.cmd greet` | Optional proximity mode. G starts a greeting manually. Automatic detection requires a powered HC-SR04 with TRIG G14 and protected ECHO G35, common ground and isolated motion feeds. Leave the shared buck off for the eye test. |
 
 If the laptop loses Internet, switch back to the original network after the test. If the terminal acknowledges color changes but the TFT stays blue, check the ground, G27 and SCL labels with all power off. The ESP32 cannot read the screen back. Unplug the signal before loading another sketch on either board.
 

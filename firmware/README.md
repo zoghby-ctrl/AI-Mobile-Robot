@@ -18,7 +18,7 @@ From the repository root, this compiles the default four-wire SPI build without 
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware/Board-sketches/RobotDirect
 ```
 
-Wait for upload verification. A white flash, test card and eyes should appear. Use **115200 baud, Newline** for Serial Monitor. Send `?` for RD4 status, `O` for the screen, `A` to cycle the eyes or `!` to stop pulses. Close the monitor before using [Start-Robot.cmd](../Start-Robot.cmd). For the no-service demonstration, pair once over USB and launch [Start-Robot-WiFi.cmd](../Start-Robot-WiFi.cmd) on the main board's private hotspot.
+Wait for upload verification. A white flash, test card and eyes should appear. Use **115200 baud, Newline** for Serial Monitor. Send `?` for RD4 status, `O` for the screen, `A` to cycle the eyes or `!` to stop pulses. Close the monitor before using [Start-Robot.cmd](../scripts/windows/Start-Robot.cmd). For the no-service demonstration, pair once over USB and launch [Start-Robot-WiFi.cmd](../scripts/windows/Start-Robot-WiFi.cmd) on the main board's private hotspot.
 
 ## Troubleshooting
 

@@ -1,6 +1,6 @@
 @echo off
 setlocal
-pushd "%~dp0" || exit /b 1
+pushd "%~dp0..\.." || exit /b 1
 set "PYTHONUTF8=1"
 set "HF_HUB_OFFLINE=1"
 set "ECU_VOICE_CPU=1"

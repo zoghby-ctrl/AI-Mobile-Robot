@@ -2,11 +2,11 @@
 
 **Current robot** — See [RD6 USB controls](ROBOT-USB.md) for the installed firmware, sonar on G14/G35 and hands-free conversation. The unloaded servo checks below still apply.
 
-**TA demo with AI** — Open [Start-TA-Demo.cmd](Start-TA-Demo.cmd). Ask any question or type `mic` for five seconds of laptop speech input. Replies use the laptop speakers. Use `mute`, `sound`, `model` or `clear`. Ollama runs Qwen 3 4B Instruct locally. AI and microphone input never issue hardware commands.
+**TA demo with AI** — Open [Start-TA-Demo.cmd](scripts/windows/Start-TA-Demo.cmd). Ask any question or type `mic` for five seconds of laptop speech input. Replies use the laptop speakers. Use `mute`, `sound`, `model` or `clear`. Ollama runs Qwen 3 4B Instruct locally. AI and microphone input never issue hardware commands.
 
 To add gestures, close other serial clients and type `usb` with motion power off. Follow the checkout below. Once the checked joint is clear, type `unlock`, then `READY` once. Type `head`, `wave` or `left arm` to request one motion. `stop` locks the session again. The older one-line commands also work. Wheel control, ultrasonic ranging, the onboard mic and displays are disabled in RD5.
 
-Use [Start-Servos.cmd](Start-Servos.cmd) on the demo laptop. [Start-Showcase.cmd](Start-Showcase.cmd) detects RD5 too. Close Serial Monitor and any other robot console first. The USB console works offline. Leave the display and microphone alone.
+Use [Start-Servos.cmd](scripts/windows/Start-Servos.cmd) on the demo laptop. [Start-Showcase.cmd](scripts/windows/Start-Showcase.cmd) detects RD5 too. Close Serial Monitor and any other robot console first. The USB console works offline. Leave the display and microphone alone.
 
 ## Before the first powered test
 

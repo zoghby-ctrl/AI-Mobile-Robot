@@ -14,4 +14,4 @@ For the offline simulator, open [Start-demo.cmd](../../Start-demo.cmd) in the re
 | RobotDirect | `Start-Robot.cmd`, `Start-Robot-WiFi.cmd`, `Start-Robot-USB.cmd` | [Controller setup](../../docs/hardware/ROBOT-CHECK.md) |
 | Motion references | `Start-Servos.cmd`, `Start-Showcase.cmd`, `ARC-Finale.cmd` | [Servo configurations](../../docs/hardware/SERVO-SHOWCASE.md) and [finale](../../docs/hardware/ARC-WIFI.md) |
 
-The v1.0.0 source archive predates this folder. Its hardware scripts are at the repository root.
+Use the full source archive for these launchers. The standalone demo package includes only Start-demo.cmd.

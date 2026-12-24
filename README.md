@@ -13,7 +13,7 @@ The wheels reversed unexpectedly when USB power was lost. For presentations, dis
 | Review the motion finale | [ArcEyes firmware and limitations](ARC-WIFI.md) |
 | Maintain an older build | [RD6 USB](ROBOT-USB.md) or [RobotDirect 04](ROBOT-CHECK.md) |
 
-[Presenter script](docs/software-demo/README.md) | [Engineer handoff](START-HERE.md) | [Test results](docs/software-release/qa-verification-record.md)
+[Download v1.0.0](https://github.com/zoghby-ctrl/AI-Mobile-Robot/releases/tag/v1.0.0) | [Setup](START-HERE.md) | [Release guide](docs/software-release/release-manifest.md)
 
 ![Robot Lab with the white, orange and black assembly, Arabic prompts and live simulator telemetry](docs/software-release/robot-lab.png)
 
@@ -53,13 +53,13 @@ On the hosted site or a voice-enabled laptop, **Start talking** sends each turn 
 
 ## Study guides and demo voices
 
-[Wiring and FTDI upload](docs/study/Robot-wiring.pdf) · [Software, workflow and tasks](docs/study/Robot-software.pdf) · [Compare the two Egyptian voices](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) · [3D PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-3D.pptx) · [Animated PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-Animated.pptx)
+[Wiring and FTDI upload](docs/study/Robot-wiring.pdf) · [Compare the two Egyptian voices](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) · [3D PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-3D.pptx) · [Animated PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-Animated.pptx)
 
 ## How it works
 
 The [intent parser](pc/intent/README.md) matches explicit actions. Questions go to [prepared project answers](pc/robot_voice/knowledge.py). Optional local MiniLM ranks English questions by meaning. A reply cannot issue a drive command. See the [architecture](docs/architecture.md) and [laptop modules](pc/README.md).
 
-**All wheel movement is simulated.** Keep the bench prototype stationary with wheel motors disconnected. The ESP32-WROOM DevKit handles the display, microphone, range sensor and servos. A separate ESP32-CAM serves video. Physical fit, power and actuator travel still need bench checks.
+**The browser simulator runs without hardware.** Separate firmware and bench utilities can drive physical actuators. Keep the bench prototype stationary with wheel motors disconnected. The ESP32-WROOM DevKit handles the display, microphone, range sensor and servos. A separate ESP32-CAM serves video. Physical fit, power and actuator travel still need bench checks.
 
 | Work area | Resources |
 | --- | --- |
@@ -68,7 +68,7 @@ The [intent parser](pc/intent/README.md) matches explicit actions. Questions go 
 | Assembly and fabrication | [Blender assembly](mechanical/cad/Robot-assembly.blend) · [22 STL designs and print order](mechanical/README.md) · [Rebuild the browser model](tools/model/README.md) |
 | Vision and speech | [Synthetic vision recovery](pc/vision/README.md) · [Voice adapters](pc/voice/README.md) · [Offline search](pc/robot_voice/README.md) |
 
-The demo describes a **37-piece color kit**. The [print quote](mechanical/3D-Print-Set/PRINT-ORDER.csv) counts **55 pieces** including extra rails and spacers. Confirm quantities before printing. The [October budget](docs/budget-egypt.md) describes an earlier design.
+The demo describes a **37-piece color kit**. The [print quote](mechanical/3D-Print-Set/PRINT-ORDER.csv) counts **55 pieces** including extra rails and spacers. Confirm quantities before printing.
 
 ## Verify a checkout
 
@@ -80,9 +80,7 @@ python -m pc.demo_scenarios.validate
 python pc/qa/blackbox_check.py --use-fixture
 ```
 
-Expect a free port, eight verified scenarios and six passing simulator checks. The [full regression](pc/qa/final_round/README.md) also exercises real loopback services, the hosted build with synthetic audio, C++ host targets and print files. The [release manifest](docs/software-release/release-manifest.md) records the tested revision and dependencies.
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Keep credentials, speech models, recordings and generated builds out of Git.
+Expect a free port, eight verified scenarios and six passing simulator checks. The [full regression](pc/qa/final_round/README.md) also exercises real loopback services, the hosted build with synthetic audio, C++ host targets and print files. The [release manifest](docs/software-release/release-manifest.md) lists the packages and verification steps.
 
 ## License
 

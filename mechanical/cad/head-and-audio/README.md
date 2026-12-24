@@ -6,11 +6,11 @@ Open [Interactive-Mobile-Robot.blend](Interactive-Mobile-Robot.blend) in Blender
 
 | Fit to review | STL exports |
 | --- | --- |
-| OLED and head closure | [P13 removable OLED bezel](stl/P13-Removable-OLED-bezel.stl) and [P12 head shell](stl/P12-Head-shell-and-tilt-ears.stl) |
-| Camera | [P14 camera board saddle](stl/P14-Camera-board-saddle.stl), P12 shell, and P13 lens opening |
-| Microphone | [P15 microphone clip](stl/P15-Microphone-clip.stl) and P13 grille |
+| OLED and head closure | [P13 removable OLED bezel](../../3D-Print-Set/01-Print-set/P13-Removable-OLED-bezel.stl) and [P12 head shell](stl/P12-Head-shell-and-tilt-ears.stl) |
+| Camera | [P14 camera board saddle](../../3D-Print-Set/01-Print-set/P14-ESP32-CAM-saddle.stl), P12 shell, and P13 lens opening |
+| Microphone | [P15 microphone clip](../../3D-Print-Set/01-Print-set/P15-INMP441-microphone-clip.stl) and P13 grille |
 | Speaker | [P08 speaker retaining collar](stl/P08-Speaker-retaining-collar.stl) and [P05 chest acoustic shell](stl/P05-Chest-acoustic-shell.stl) |
-| Head clearance | [P11 pan-and-tilt yoke](stl/P11-Pan-and-tilt-yoke.stl) with P12 shell and P13 bezel |
+| Head clearance | [P11 pan-and-tilt yoke](../../3D-Print-Set/01-Print-set/P11-Head-pan-and-tilt-yoke.stl) with P12 shell and P13 bezel |
 
 ## Review measurements
 

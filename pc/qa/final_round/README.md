@@ -4,10 +4,10 @@ Run the suite in a clean Git checkout to capture the exact commit and observed r
 
 ## Prepare the test environment
 
-Use Python 3.11+, Git, Node.js 24 with npm, CMake and a C++17 compiler. The [release manifest](../../../docs/software-release/release-manifest.md) lists tested versions. From the repository root, activate a virtual environment and prepare the dependencies once before going offline.
+Use Python 3.11+, Git, Node.js 24 with npm, CMake and a C++17 compiler. From the repository root, activate a virtual environment and prepare the dependencies once before going offline.
 
 ```sh
-python -m pip install -r pc/voice/stt/requirements.txt -r pc/vision/requirements-opencv.txt
+python -m pip install pyserial==3.5 -r pc/voice/stt/requirements.txt -r pc/vision/requirements-opencv.txt
 npm ci --prefix protocols --no-audit --no-fund --ignore-scripts
 ```
 

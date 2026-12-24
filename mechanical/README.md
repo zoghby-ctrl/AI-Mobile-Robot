@@ -1,4 +1,4 @@
-# Mechanical handoff
+# Mechanical design
 
 The current [Uno and TFT carrier prototype](RD6-Uno-carrier/README.md) fits over the old P13 aperture by design. Check the template before fabrication. The original print set is unchanged.
 

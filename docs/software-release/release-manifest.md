@@ -1,56 +1,34 @@
-# Software release manifest
+# ARC v1.0.0
 
-## Verified commit
+Download the [GitHub release](https://github.com/zoghby-ctrl/AI-Mobile-Robot/releases/tag/v1.0.0). Extract a ZIP before running any commands.
 
-The clean Windows checkout at [`7152792`](https://github.com/zoghby-ctrl/AI-Mobile-Robot/commit/7152792d7424355029c1f7a62aa5309991f4b690) passed **63 of 63 cases** on 14 December 2026. The [verification record](qa-verification-record.md) lists the results and separate browser and voice checks.
+| File | Contents |
+| --- | --- |
+| ARC-1.0.0-demo.zip | Local browser simulator, bilingual prompts, fonts and 3D model. Requires Python 3.11+ and a browser. |
+| ARC-1.0.0-hardware.zip | ESP32 and Uno sketches, camera firmware, wiring references, CAD and print files. |
+| Source code (ZIP or tar.gz) | Full repository at the release tag, including optional voice tools, protocols, tests and build scripts. |
+| SHA256SUMS.txt | SHA-256 checksums for the two ARC packages. |
 
-For an exact replay, run the following in a fresh folder with access to the team repository. Existing checkouts can use the current branch for development.
+For the demo, run `python -m pc.demo --open` from the extracted directory. Windows users can open `Start-demo.cmd`. Type **Move your hand** or **حرك يدك**. Use Ctrl+C to close the server.
 
-```sh
-git clone https://github.com/zoghby-ctrl/AI-Mobile-Robot.git
-cd AI-Mobile-Robot
-git switch --detach 7152792d7424355029c1f7a62aa5309991f4b690
-git status --porcelain
-```
+## Verify downloads
 
-A clean checkout produces no output from the last command. Run all subsequent commands at the project root. On systems where Python 3 is named `python3`, use that executable throughout.
+Save both ARC archives and the checksum file together. On Linux run `sha256sum -c SHA256SUMS.txt`. On Windows run `Get-FileHash ARC-1.0.0-*.zip -Algorithm SHA256` and compare each value with the corresponding line.
 
 ## Required checks
 
-Use Python 3.11 or newer and a current browser. The built-in typed demo and these checks use only the Python standard library, local files and loopback ports. The verification machine ran Python 3.12.10.
+From the full source directory, run these hardware-free checks with Python 3.11 or newer.
 
 ```sh
-python -m unittest discover -s pc/demo -p "test_*.py" -v
+python tools/preflight/check.py
 python -m pc.demo_scenarios.validate
 python pc/qa/blackbox_check.py --use-fixture
 ```
 
-Expect **19 tests OK**, **8 scenarios verified** and **6/6 black-box checks passed**. Run `python tools/preflight/check.py` before opening `python -m pc.demo --open`. Follow the [typed walkthrough and recovery steps](README.md#typed-demo-walkthrough).
+For the [strict regression suite](../../pc/qa/final_round/README.md), use a clean Git checkout of the tag.
 
-## Optional tools
+## Hardware limitations
 
-| Goal | Tools and commands |
-| --- | --- |
-| [Full regression](../../pc/qa/final_round/README.md) | Git, Python, NumPy and pytest, Node.js with npm and Ajv, CMake and a C++17 compiler. Prepare packages once, then run `python pc/qa/final_round/run_final_regression.py --strict`. |
-| [Protocol checks](../../protocols/README.md) | Node 24.18.0 tested. Run `npm ci --prefix protocols --no-audit --ignore-scripts` before `npm test --prefix protocols`. |
-| [Face and drive checks](../../firmware/main-controller/expressions/README.md) | CMake 4.3.0-rc2 and MSVC 19.38 tested. Build with C++17, then use CTest to export a local sheet. |
-| [Vision](../../pc/vision/README.md) | Synthetic input works offline. Install OpenCV for optional camera, clip and image processing checks. |
-| [Optional voice](../../pc/robot_voice/README.md) | 64-bit Python 3.12 on Windows for the voice launcher. Setup installs Whisper, MiniLM and Kokoro. Install Windows US English and Egyptian Arabic voices for fallback playback. Open chat can use a separate Ollama installation. |
-| [Firmware](../../firmware/README.md) | Arduino CLI 1.6.0, Espressif ESP32 core 2.0.17 and U8g2 2.36.19 for the two board sketches. |
+The wheels reversed unexpectedly on USB loss. Keep battery, charger, motor and servo power disconnected. Leave the damaged ultrasonic sensor disconnected. Use the [stationary configuration](../../SHOWCASE.md). The hardware files are engineering references. Host tests do not establish physical safety, electrical performance or fit.
 
-## Fixture directories
-
-| Source | Purpose |
-| --- | --- |
-| [Arabic scenarios](../../pc/demo_scenarios/scenarios.json) | Built-in commands, questions and recovery |
-| [v1 scenarios](../../protocols/fixtures/scenarios.json) | Command responses and state transitions |
-| [Fake simulator](../../pc/qa/fixtures/fake_sim.py) | Disposable black-box target |
-| [Q&A examples](../../pc/agent/fixtures/qa_examples.json) | Offline facts and fallbacks |
-| [Dashboard frames](../../pc/dashboard/fixtures/sample_status.json) | Status samples within v1 limits |
-| [Speech replies](../../pc/voice/tts/fixtures/replies.json) | Caption and failure cases |
-| [Gesture timelines](../../pc/gesture_check/fixtures/) | Accepted and rejected motion sequences |
-| [WAV generator](../../pc/voice/stt/scripts/make_fixtures.py) | Generates local samples under `pc/voice/stt/fixtures/generated/` |
-
-## Reviewed changes
-
-[Browser rehearsal #72](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/72) established the earlier baseline. [Regression runner #73](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/73) and [handoff #74](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/74) are incorporated with the corrections in [#76](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/76). [Face preview #75](https://github.com/zoghby-ctrl/AI-Mobile-Robot/pull/75) covers [issue #49](https://github.com/zoghby-ctrl/AI-Mobile-Robot/issues/49). See the [module history](../../pc/demo/README.md#team-handoff) for the earlier interfaces.
+Optional speech models, recordings, credentials and toolchains are excluded. See the [license](../../LICENSE) and the notices shipped with the fonts and camera code.

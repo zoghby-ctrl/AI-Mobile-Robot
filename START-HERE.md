@@ -1,4 +1,4 @@
-# ARC engineer handoff
+# ARC hardware setup
 
 Start with the [battery-free presentation](SHOWCASE.md) and [firmware guide](firmware/README.md). Keep motor and servo power disconnected. For the previous USB build, see [RD6 controls](ROBOT-USB.md).
 
@@ -18,10 +18,3 @@ Use the [wiring and checkout PDF](firmware/main-controller/ECU-Wiring-Direct.pdf
 After [Windows voice setup](pc/robot_voice/README.md), install Ollama and run `ollama pull qwen3:4b-instruct-2507-q4_K_M` once. Set Windows playback to the connected amplifier. From the project root run `.\Start-Robot-USB.cmd --port COM5` with the actual DevKit port. Speak after each prompt. Ctrl+C stops the session. Three empty or failed clips also end it.
 
 For a laptop-only rehearsal use [Start-Instruct.cmd](Start-Instruct.cmd) on port 8011. Project prompts use reviewed answers. Open questions use local Qwen Instruct and can contain mistakes. Model replies never control servos.
-
-## Package for the workshop
-
-Run `python tools/engineer/kit.py` from the repository root with Python 3.11 or later. It uses the checked-in sketch and PDF directly. The optional [PDF source](tools/engineer/guide.py) needs ReportLab and Windows Segoe UI and Consolas fonts only when editing the guide.
-
-- Send **build/handoff/ECU-Engineer-Direct.zip** to the engineer. It includes the wiring guide, one uploadable sketch, and an optional Windows mic check and voice client. See [laptop setup](tools/engineer/voice.txt). Model weights are installed separately.
-- Keep **build/handoff/ECU-ESP32-CAM-Only.zip** for the camera owner. Follow the [independent camera guide](firmware/camera-node/README.md). Keep all six camera files together.

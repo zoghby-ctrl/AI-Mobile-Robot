@@ -1,6 +1,6 @@
 # Offline release guide
 
-[Verified revision and runtime](release-manifest.md) · [QA evidence](qa-verification-record.md) · [Presenter notes](../software-demo/README.md) · [Engineer checklist](../../START-HERE.md)
+[Release packages](release-manifest.md) · [Presenter notes](../software-demo/README.md) · [Hardware setup](../../START-HERE.md)
 
 Use a complete checkout or extracted archive and Python 3.11+. Run the [three required checks](release-manifest.md#required-checks) before presenting. Then start the built-in simulator from the project root.
 
@@ -38,5 +38,3 @@ During the link-loss test, [status JSON](http://127.0.0.1:8008/api/status) brief
 | **Chat fallback** on every question | Disable the rehearsal timeout. For optional Ollama, check `ollama list` and launch with `--ollama-model TAG` using an installed tag. Omit the flag to return to the offline examples. |
 | A still image appears | The local poster keeps chat and status usable. Use a WebGL 2 browser with graphics acceleration for 3D interaction. |
 | Speed remains nonzero after Stop | End the rehearsal, save the launch command and status output for diagnosis, then restart the simulator. |
-
-For an independent recheck, record the commit, OS, Python version, observed outputs and one recovery case in the release review. Attach the [strict report](../../pc/qa/final_round/README.md) after checking it for local paths. Track any unresolved issue with its reproduction steps and approval link.

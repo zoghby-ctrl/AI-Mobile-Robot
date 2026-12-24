@@ -1,46 +1,27 @@
-# Flash the two ESP32 boards
+# ARC firmware
 
-The engineer build uses two independent sketches. Select the correct board and port for each upload. RobotDirect contains the OLED frames in one sketch. Keep the independent camera folder intact, including its partition table.
+The current pair is [ArcEyes on ESP32](Board-sketches/ArcEyes/ArcEyes.ino) and [RobotFaceUno on Arduino Uno](Board-sketches/RobotFaceUno/RobotFaceUno.ino). See the [connection sheet](../ARC-CONNECTIONS.html) and [stationary demo](../SHOWCASE.md). Keep motor and servo power disconnected.
 
-| Board | Arduino IDE selection | Sketch | First check |
-| --- | --- | --- | --- |
-| Classic 38-pin ESP32-WROOM DevKit | ESP32 Dev Module | [RobotDirect](Board-sketches/RobotDirect/RobotDirect.ino) | Idle eyes and a range / microphone report twice a second |
-| AI Thinker ESP32-CAM | AI Thinker ESP32-CAM | [RobotCamera](Board-sketches/RobotCamera/RobotCamera.ino) | Camera ready message, then send `P` over serial for its local Wi-Fi credentials |
+For [RobotUSB](Board-sketches/RobotUSB/RobotUSB.ino), use the [RD6 guide](../ROBOT-USB.md). The G34 and microphone wiring below belongs to RD4.
 
-**Leave the wheel motors disconnected.** The controller has no wheel outputs. The laptop simulator and [host drive tests](main-controller/control/README.md) use virtual wheels.
+## RobotDirect 04
 
-[Download the wiring guide](main-controller/ECU-Wiring-Direct.pdf). The WROOM generates four servo signals directly on GPIO16, 17, 32 and 33.
+Start with the [offline checkout](../ROBOT-CHECK.md) and the [updated power and pin guide](main-controller/README.md). The current build uses one ESP32-WROOM DevKit, three servos, an SPI OLED, a digital mic and an ultrasonic range sensor. The lens is decorative. No camera software or enable GPIO is needed.
 
-## Build
+## Flash once by USB
 
-Install **esp32 by Espressif Systems 2.0.17** in Boards Manager and **U8g2 2.36.19** in Library Manager. The sketches use the 2.x I²S and LEDC APIs. The default face is an SSD1309 wired for four-wire SPI. For a panel configured for I²C, change `ROBOT_OLED_I2C` to `1` in the controller or use the third command.
+Isolate wheel and servo power, and disconnect the external VIN/5V feed before connecting a normal USB data cable. Use [RobotDirect.ino](Board-sketches/RobotDirect/RobotDirect.ino), **ESP32 Dev Module**, Arduino ESP32 **2.0.17**, U8g2 **2.36.19**, upload speed **115200**. The single source file includes the eye frames.
 
-From the repository root with Arduino CLI configured for the same board package and libraries, these commands compile without uploading.
+From the repository root, this compiles the default four-wire SPI build without uploading.
 
 ```sh
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware/Board-sketches/RobotDirect
-arduino-cli compile --fqbn esp32:esp32:esp32cam firmware/Board-sketches/RobotCamera
-arduino-cli compile --fqbn esp32:esp32:esp32 --build-property compiler.cpp.extra_flags=-DROBOT_OLED_I2C=1 firmware/Board-sketches/RobotDirect
 ```
 
-## Bring up one subsystem at a time
+Wait for upload verification. A white flash, test card and eyes should appear. Use **115200 baud, Newline** for Serial Monitor. Send `?` for RD4 status, `O` for the screen, `A` to cycle the eyes or `!` to stop pulses. Close the monitor before using [Start-Robot.cmd](../Start-Robot.cmd). For the no-service demonstration, pair once over USB and launch [Start-Robot-WiFi.cmd](../Start-Robot-WiFi.cmd) on the main board's private hotspot.
 
-1. Confirm the [controller wiring and channel map](main-controller/README.md) against the actual parts before applying power. Start with the servo supply disconnected.
-2. Upload RobotDirect. At **115200 baud**, check the startup report, use `A` to cycle through faces and send `I` for idle. Check that the range and microphone readings respond to a nearby object and speech.
-3. Close Serial Monitor. Use either the [browser rehearsal](../pc/demo/README.md) or the [voice console](../pc/robot_voice/README.md) with the DevKit. Only one program can own its serial port.
-4. Test the [camera](camera-node/README.md) separately. Record the board type, OLED interface, measurements and test results. Keep credentials and recordings private.
+## Troubleshooting
 
-Compilation checks the toolchain and source. A live bench test is still needed for power, microphone quality, actuators, OLED timing and camera streaming.
+Repeated `invalid header: 0xffffffff` at boot means the boot ROM cannot read a valid image header. Check power, the correct port and the upload result. Use a reliable data cable and retry at 115200. For a download-mode error, hold the DevKit BOOT button while connecting the uploader, then release once writing begins. The battery button is different.
 
-## Component diagnostics
-
-Every [bench sketch](Bench-sketches/) replaces RobotDirect on upload. Use **ESP32 Dev Module** and restore RobotDirect afterwards. The USB monitor runs at 115200 baud.
-
-| Sketch | Check |
-| --- | --- |
-| [OLED_SPI](Bench-sketches/OLED_SPI/) · [OLED_Display_Test](Bench-sketches/OLED_Display_Test/) | Static image or moving rectangle with the controller’s SPI wiring |
-| [OLED_I2C](Bench-sketches/OLED_I2C/) | Address probe and test image on an I²C panel |
-| [Mic_INMP441](Bench-sketches/Mic_INMP441/) | Peak amplitude from the left microphone channel |
-| [Range_HCSR04](Bench-sketches/Range_HCSR04/) | Distance reading or a no-echo report |
-
-Use the [built-in servo checks](main-controller/README.md) in RobotDirect for all four joints.
+The [individual bench sketches](Bench-sketches/) replace RD4 and omit its output controls. Leave wheel and servo power isolated when using them. The old camera projects and the older four-servo wiring PDF are separate historical material. Use the current pin guide for this robot.

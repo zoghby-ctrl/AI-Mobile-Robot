@@ -1,4 +1,6 @@
-# Talk to the ECU robot
+# Talk to ARC
+
+Use [ARC-TA.cmd](../../ARC-TA.cmd) for the [battery-free presentation](../../SHOWCASE.md). The laptop provides the microphone and speakers. [Start-TA-Demo.cmd](../../Start-TA-Demo.cmd) requires the earlier [RD6 build](../../ROBOT-USB.md).
 
 For hands-free USB turns, follow the [assembly guide](../../START-HERE.md) and run [Start-Robot-USB.cmd](../../Start-Robot-USB.cmd) with the DevKit port. The laptop requests five seconds per turn and pauses during playback. Ctrl+C or three empty captures end the session.
 

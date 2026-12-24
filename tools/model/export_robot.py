@@ -5,11 +5,15 @@ the Blender file is changed on disk. Coordinates are in the CAD frame (mm).
 """
 from array import array
 import gzip
+import os
+import sys
 from math import cos, pi, sin, sqrt
 from pathlib import Path
 import struct
 
 import bpy
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hardware
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -37,17 +41,30 @@ def group(obj):
     if name.startswith(("P12-", "P13-", "P14-", "P15-", "2.42", "OLED", "ESP32-CAM",
                         "Camera flex", "INMP441", "OV2640", "Lens", "Tilt servo")):
         return 1
-    if name.startswith(("P11-", "Neck tilt", "Opposite tilt")):
+    if name.startswith(("P11-", "Neck tilt", "Opposite tilt", "Pan servo")):
         return 7
     return 0
 
 
 def parts():
     for obj in bpy.context.scene.objects:
+        if "component" in obj:
+            yield obj, obj["joint"], obj["surface"], obj["component"]
+            continue
         if obj.type != "MESH" or obj.hide_render or obj.name.startswith(("Render ground", "P16", "P17", "P18")):
             continue
         finish = obj.active_material.name.split(" |")[0] if obj.active_material else ""
-        yield obj, group(obj), FINISHES.get(finish, 3)
+        part = hardware.classify(obj.name)
+        surface = FINISHES.get(finish, 3)
+        if surface == 11 or obj.name.startswith("OLED connection"):
+            continue
+        if obj.name.startswith(("2.42", "HC-SR04")):
+            surface = 11
+        if obj.name.startswith("INMP441"):
+            surface = 22
+        if obj.name.startswith("ESP32-CAM"):
+            surface = 15
+        yield obj, group(obj), surface, part
 
 
 def hemisphere(samples):
@@ -75,15 +92,21 @@ def occlusion(bvh, pos, normal):
 
 
 def export():
+    hardware.build()
+    if os.environ.get("ECU_STUDY_BLEND"):
+        bpy.context.preferences.filepaths.save_version = 0
+        bpy.ops.wm.save_as_mainfile(filepath=os.environ["ECU_STUDY_BLEND"],copy=True,compress=True)
     vertices, triangles, normals, materials = [], [], [], []
     lookup = {}
     graph = bpy.context.evaluated_depsgraph_get()
-    for obj, joint, surface in parts():
-        if surface == 11:
-            continue  # draw the display procedurally on the actual OLED
+    for obj, joint, surface, part in sorted(parts(), key=lambda obj: obj[3]):
+        joint |= part << 3
         evaluated = obj.evaluated_get(graph)
         mesh = evaluated.to_mesh()
         mesh.transform(obj.matrix_world)
+        if not mesh.polygons:
+            evaluated.to_mesh_clear()
+            continue
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=pi / 5)
         mesh.calc_loop_triangles()
@@ -107,12 +130,14 @@ def export():
     bvh = BVHTree.FromPolygons(vertices, triangles, all_triangles=True)
     raw = bytearray(struct.pack("<4sII", b"ECU1", len(vertices), len(triangles) * 3))
     for pos, normal, (surface, joint) in zip(vertices, normals, materials):
-        ao = occlusion(bvh, pos, normal)
+        ao = occlusion(bvh, pos, normal) if normal.length_squared > 0.1 else 205
+        if 1 <= joint >> 3 <= 16 or joint >> 3 == 26:
+            ao = round(140 + .45 * ao)  # Fill light inside the opened shell.
         raw.extend(struct.pack("<3h3b3B", *(round(v * 64) for v in pos),
                                *(round(v * 127) for v in normal), ao, surface, joint))
     indices = array("I", (i for tri in triangles for i in tri))
     raw.extend(indices.tobytes())
-    (OUT / "robot.mesh.gz").write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
+    Path(os.getenv("ECU_MESH_OUT", OUT / "robot.mesh.gz")).write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
     print("Exported", len(raw), "bytes before compression")
 
 

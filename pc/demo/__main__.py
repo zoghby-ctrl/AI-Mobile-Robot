@@ -27,6 +27,7 @@ ASSETS = {
     "/conversation.mjs": ("conversation.mjs", "application/javascript; charset=utf-8"),
     "/voice.mjs": ("voice.mjs", "application/javascript; charset=utf-8"),
     "/face-link.mjs": ("face-link.mjs", "application/javascript; charset=utf-8"),
+    "/hardware.mjs": ("hardware.mjs", "application/javascript; charset=utf-8"),
     "/studio.mjs": ("studio.mjs", "application/javascript; charset=utf-8"),
     "/robot.mesh": ("robot.mesh.gz", "application/octet-stream"),
     "/robot.webp": ("robot.webp", "image/webp"),

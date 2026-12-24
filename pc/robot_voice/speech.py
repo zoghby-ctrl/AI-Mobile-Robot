@@ -12,6 +12,13 @@ import wave
 
 from .prepare_voice import prepare
 from .knowledge import SPOKEN
+from .identity import GREETING, spoken_name
+
+
+@lru_cache(maxsize=1)
+def greeting_audio():
+    """Cache the fixed greeting only. Never cache a visitor's audio here."""
+    return synthesize_wav(spoken_name(GREETING))
 
 
 def language(text: str) -> str:
@@ -66,11 +73,12 @@ def pcm_to_wav(pcm: bytes, rate: int) -> bytes:
 
 def voice_reply(text: str, assets: Path) -> bytes:
     """Prefer a prepared Egyptian reply on the USB device as in the browser."""
-    cache = assets / "kemetone-replies"
-    if language(text) == "ar" and (cache / "ready").is_file():
-        clip = cache / (hashlib.sha256(text.encode()).hexdigest() + ".wav")
-        if clip.is_file():
-            return clip.read_bytes()
+    if language(text) == "ar":
+        for name in ("yasmin-replies", "kemetone-replies"):
+            cache = assets / name
+            clip = cache / (hashlib.sha256(text.encode()).hexdigest() + ".wav")
+            if (cache / "ready").is_file() and clip.is_file():
+                return clip.read_bytes()
     return synthesize_wav(text, assets)
 
 

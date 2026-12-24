@@ -5,7 +5,10 @@ import unittest
 import urllib.error
 import urllib.request
 
-import simulator as s
+if __package__:
+    from . import simulator as s
+else:
+    import simulator as s
 
 
 class HttpLimitsTest(unittest.TestCase):

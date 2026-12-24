@@ -1,6 +1,8 @@
 """Build only the public demo. Never publish the repository or a voice model directory."""
+import argparse
 import gzip
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -13,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web"
 OUT = HERE.parents[2] / "build" / "robot-public"
 FILES = (
-    "mark.svg", "demo.css", "demo.js", "face-link.mjs", "studio.mjs", "voice.mjs",
+    "mark.svg", "demo.css", "demo.js", "face-link.mjs", "studio.mjs", "hardware.mjs", "voice.mjs",
     "listen-worklet.js", "conversation.mjs", "robot.webp",
     "fonts/manrope.woff2", "fonts/plex-arabic.woff2", "fonts/plex-arabic-bold.woff2",
     "fonts/manrope-license.txt", "fonts/plex-license.txt",
@@ -21,7 +23,7 @@ FILES = (
 
 
 def clip(lang, text):
-    cache = DEFAULT / ("kemetone-replies" if lang == "ar" else "presentation")
+    cache = DEFAULT / ("yasmin-replies" if lang == "ar" else "presentation")
     path = cache / (hashlib.sha256(text.encode()).hexdigest() + ".wav")
     if lang == "en" and not path.exists():
         from pc.robot_voice.speech import synthesize_wav
@@ -37,23 +39,59 @@ def clip(lang, text):
     return path.read_bytes()
 
 
-def build(out=OUT, *, get_clip=clip):
+SAMPLES = {
+    "greeting-a": "ar-yasmin_greeting.wav", "greeting-b": "ar-keme_greeting.wav",
+    "mic-a": "ar-yasmin_mic.wav", "mic-b": "ar-keme_mic.wav",
+}
+
+
+def checked_audio(path):
+    """Only accept complete, mono PCM narration at the player's sample rate."""
+    audio = path.read_bytes()
+    with wave.open(io.BytesIO(audio)) as reader:
+        frames = reader.getnframes()
+        if (reader.getparams()[:3] != (1, 2, 24000) or not 3000 < frames < 24000 * 25
+                or len(reader.readframes(frames)) != 2 * frames):
+            raise ValueError(f"Invalid recording: {path.name}")
+    return audio
+
+
+def build(out=OUT, *, get_clip=clip, tour=None, comparison=None, slides=None):
     data = public_data()
     files = {name: (WEB / name).read_bytes() for name in FILES}
     files["robot.mesh"] = gzip.decompress((WEB / "robot.mesh.gz").read_bytes())
     files["site.mjs"] = (HERE / "site.mjs").read_bytes()
-    files["catalog.json"] = json.dumps(data, ensure_ascii=False).encode()
     html = (WEB / "index.html").read_text(encoding="utf-8")
     html = html.replace('<html lang="en">', '<html lang="en" data-hosted>')
+    if tour:
+        from .render_tour import SPOKEN
+        for lang in ("ar", "en"):
+            for part in SPOKEN:
+                name = f"{lang}-tour-{part}.wav"
+                files["speech/" + name] = checked_audio(tour / "speech" / name)
+        html = html.replace("data-hosted>", "data-hosted data-narrated>")
+    if comparison:
+        for name in SAMPLES.values():
+            files["speech/" + name] = checked_audio(comparison / name)
+        html = html.replace("data-hosted", "data-hosted data-audition", 1)
     html, replacements = re.subn(r"<h3>OLED display</h3>.*?<h3>Simulation</h3>", """<h3>Voice credits</h3>
-          <p><a href="https://huggingface.co/Rabe3/kemetone" target="_blank" rel="noopener">KemeTone</a> · Egyptian Arabic.
+          <p><a href="https://huggingface.co/mohammedaly22/VoiceTut-TTS" target="_blank" rel="noopener">VoiceTut · Yasmin</a> · Egyptian Arabic.
           <a href="https://huggingface.co/hexgrad/Kokoro-82M" target="_blank" rel="noopener">Kokoro Heart</a> · English.
-          We prepared these robot replies using synthetic voices.</p>
+          The demo plays saved recordings.</p>
           <h3>Simulation</h3>""", html, flags=re.S)
     if replacements != 1 or "data-hosted" not in html:
         raise ValueError("Check the hosted template against web/index.html")
+    if slides:
+        links = []
+        for version, label in (("3D", "3D models"), ("Animated", "Animated backup")):
+            name = f"ECU-Robot-Lab-{version}.pptx"
+            files[name] = (slides / name).read_bytes()
+            links.append(f'<a href="/{name}" download>{label}</a>')
+        html = html.replace("<h3>Voice credits</h3>", "<h3>PowerPoint</h3><p>"
+                            + " · ".join(links) + "</p><h3>Voice credits</h3>")
     html = html.replace("Try an offline question", "Try a project question").replace("Laptop simulator", "Browser simulator")
     files["index.html"] = html.encode()
+    files["catalog.json"] = json.dumps(data, ensure_ascii=False).encode()
     files["_headers"] = (HERE / "_headers").read_bytes()
     for lang in ("en", "ar"):
         for key, caption in data[lang].items():
@@ -72,4 +110,9 @@ def build(out=OUT, *, get_clip=clip):
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--tour", type=Path, help="Directory produced by render_tour")
+    parser.add_argument("--comparison", type=Path, help="Reviewed Egyptian Arabic demo clips")
+    parser.add_argument("--slides", type=Path, help="Reviewed robot PowerPoint downloads")
+    build(**vars(parser.parse_args()))

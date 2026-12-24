@@ -92,7 +92,14 @@ class RehearsalTest(unittest.TestCase):
                         self.assertEqual(len(mesh), 12 + vertices * 12 + indices * 4)
                         self.assertGreater(vertices, 0)
                         self.assertEqual(indices % 3, 0)
-                        self.assertEqual(set(mesh[23:12+vertices*12:12]), set(range(8)))
+                        groups = mesh[23:12+vertices*12:12]
+                        self.assertEqual({v & 7 for v in groups}, set(range(8)))
+                        self.assertEqual({v >> 3 for v in groups}, set(range(27)))
+                        self.assertLess(max(mesh[22:12+vertices*12:12]), 35)
+                        indices_array = struct.unpack_from(f"<{indices}I", mesh, 12 + vertices*12)
+                        components = [groups[i] >> 3 for i in indices_array]
+                        self.assertEqual(components, sorted(components))
+                        self.assertEqual(components[::3], components[2::3])
                         self.assertLess(max(struct.unpack_from(f"<{indices}I", mesh, 12 + vertices * 12)), vertices)
                     elif path.endswith(".woff2"):
                         self.assertEqual(data[:4], b"wOF2")

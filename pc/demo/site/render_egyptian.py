@@ -36,14 +36,10 @@ WEB = {
 }
 
 
-def main():
-    home = Path(os.environ["ECU_VOICE_HOME"])
+def load_model(home):
+    """Load the pinned CPU voice shared by the website and portable tour."""
     checkout = home / "kemetone"
-    dest = home / "kemetone-replies"
-    dest.mkdir(exist_ok=True)
     sys.path.insert(0, str(checkout))
-    import numpy as np
-    import soundfile as sf
     import torch
     from kokoro import KModel
     from kemetone import EgyptianG2P
@@ -72,7 +68,17 @@ def main():
         layer.load_state_dict(fixed, strict=True)
     del weights
     voice = torch.load(checkout / "voices/kemetone.pt", map_location="cpu", weights_only=True)
-    pronounce = EgyptianG2P()
+    return model, voice, EgyptianG2P()
+
+
+def main():
+    import numpy as np
+    import soundfile as sf
+    import torch
+    home = Path(os.environ["ECU_VOICE_HOME"])
+    dest = home / "kemetone-replies"
+    dest.mkdir(exist_ok=True)
+    model, voice, pronounce = load_model(home)
     for table in (PUBLIC_AR, AR):
         for key, caption in sorted(table.items(), key=lambda kv: kv[0] not in ("wave", "overview", "identity")):
             target = dest / (hashlib.sha256(caption.encode()).hexdigest() + ".wav")

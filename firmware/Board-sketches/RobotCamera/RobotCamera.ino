@@ -122,11 +122,15 @@ void setup() {
   // camera init
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
+    Serial.printf("Camera init failed with error 0x%x\n", err);
     return;
   }
 
   sensor_t * s = esp_camera_sensor_get();
+  if (!s) {
+    Serial.println("Camera sensor unavailable. Check ribbon and reset.");
+    return;
+  }
   // initial sensors are flipped vertically and colors are a bit saturated
   if (s->id.PID == OV3660_PID) {
     s->set_vflip(s, 1); // flip it back
@@ -135,7 +139,10 @@ void setup() {
   }
   // drop down frame size for higher initial frame rate
   if(config.pixel_format == PIXFORMAT_JPEG){
-    s->set_framesize(s, FRAMESIZE_QVGA);
+    if (s->set_framesize(s, FRAMESIZE_QVGA) != 0) {
+      Serial.println("Camera QVGA setup failed.");
+      return;
+    }
   }
 
 #if defined(CAMERA_MODEL_M5STACK_WIDE) || defined(CAMERA_MODEL_M5STACK_ESP32CAM)
@@ -146,6 +153,25 @@ void setup() {
 #if defined(CAMERA_MODEL_ESP32S3_EYE)
   s->set_vflip(s, 1);
 #endif
+
+  // A working AP does not establish that the sensor delivers JPEGs.
+  bool valid = false;
+  for (int attempt = 0; attempt < 3 && !valid; ++attempt) {
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (fb) {
+      valid = fb->format == PIXFORMAT_JPEG && fb->len >= 4 &&
+              fb->buf[0] == 0xff && fb->buf[1] == 0xd8 &&
+              fb->buf[fb->len-2] == 0xff && fb->buf[fb->len-1] == 0xd9;
+      if (valid) Serial.printf("JPEG check OK %ux%u, %u bytes\n",
+                               unsigned(fb->width), unsigned(fb->height), unsigned(fb->len));
+      esp_camera_fb_return(fb);
+    }
+    if (!valid) delay(100);
+  }
+  if (!valid) {
+    Serial.println("No complete JPEG. Check power and camera ribbon, then reset.");
+    return;
+  }
 
 // Setup LED FLash if LED pin is defined in camera_pins.h
 #if defined(LED_GPIO_NUM)
@@ -169,6 +195,7 @@ void setup() {
   Serial.print("Camera Ready! Use 'http://");
   Serial.print(WiFi.softAPIP());
   Serial.println("' to connect");
+  Serial.println("Still /capture | Stream http://192.168.4.1:81/stream");
 }
 
 void loop() {

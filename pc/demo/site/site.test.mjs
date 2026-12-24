@@ -24,6 +24,38 @@ test("Public build uses the tab simulator, with no USB controls", async () => {
   assert.equal((await files("robot.mesh")).toString("ascii", 0, 4), "ECU1");
 });
 
+test("Yasmin is the default for every Arabic reply and the narrated tour", async () => {
+  const html = (await files("index.html")).toString();
+  const {parts} = await import(new URL("hardware.mjs", directory));
+  assert.equal(parts.length, 18);
+  const audio = async name => {
+    const clip = await files("speech/" + name);
+    assert.equal(clip.toString("ascii", 0, 4), "RIFF", name);
+    assert.equal(clip.readUInt32LE(24), 24000, name);
+    assert.equal(clip.readUInt16LE(22), 1, name);
+  };
+  if (html.includes("data-narrated")) {
+    for (const part of parts) for (const lang of ["ar", "en"]) await audio(lang+"-tour-"+part.id+".wav");
+  }
+  assert.match(request("/api/voice", {}).voices, /Yasmin/);
+  assert.match(data.ar.voice, /ياسمين/);
+  assert.equal(html.includes("demo-voice"), false);
+  for (const topic of Object.keys(data.ar)) await audio("ar-" + topic + ".wav");
+  for (const [text, key] of [["سلم علينا","greeting"], ["حرك يدك","wave"], ["ابتسم","happy"],
+                             ["قدم المشروع","overview"], ["صوتك","voice"]]) {
+    const base = request("/api/ask", {text});
+    assert.equal(base.topic, key);
+    assert.equal(base.text, data.ar[key]);
+    assert.equal(base.speech_id, "/speech/ar-" + key + ".wav");
+  }
+  for (const text of ["Move your hand", "الكاميرا", "ما تتحركش شمال"]) {
+    assert.deepEqual(request("/api/ask", {text, voice:"yasmin"}), request("/api/ask", {text}));
+  }
+  if (html.includes("data-audition")) for (const speaker of ["yasmin","keme"]) {
+    for (const topic of ["mic","greeting"]) await audio("ar-" + speaker + "_" + topic + ".wav");
+  }
+});
+
 test("The hosted simulator maps every button and every exact English example", async () => {
   const expected = {
     actions: ["wave","happy","greeting","thinking","confused","alert","sad","idle"],

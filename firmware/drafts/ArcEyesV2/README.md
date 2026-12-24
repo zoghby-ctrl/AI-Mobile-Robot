@@ -1,0 +1,1 @@
+Uninstalled prototype. No physical tests. Wheel operation requires a different enable circuit from the current robot. Do not upload to the current chassis. The active firmware is the stationary ArcEyes sketch.

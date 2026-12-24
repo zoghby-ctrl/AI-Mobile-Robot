@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+<rect width="210" height="297" fill="white"/>
+<g font-family="Arial,sans-serif" fill="#123047">
+<text x="16" y="18" font-size="3.8" font-weight="700">RD6    /    FACE MOUNT                                    FIT CHECK    01</text>
+<text x="16" y="33" font-size="8" font-weight="700">Uno R3 + 2.4 in TFT</text>
+<text x="16" y="42" font-size="3.5" font-weight="400">Print A4 at 100% scale. Check the 50 mm line below before comparing parts.</text>
+<text x="16" y="57" font-size="4" font-weight="700">01    FRONT PLATE</text>
+<text x="16" y="64" font-size="3.5" font-weight="400">View from the screen side with the Uno USB socket to the left.</text>
+<rect x="67.0" y="75.0" width="76" height="58" rx="4" fill="none" stroke="#172839" stroke-width=".3" />
+<circle cx="105" cy="104" r="10" fill="none" stroke="#738596" stroke-width=".25"/>
+<circle cx="105" cy="86" r="5" fill="none" stroke="#738596" stroke-width=".25"/>
+<circle cx="105" cy="122" r="5" fill="none" stroke="#738596" stroke-width=".25"/>
+<rect x="70.71000000000001" y="77.33" width="68.58" height="53.34" rx="0" fill="none" stroke="#118279" stroke-width=".3" stroke-dasharray="2 1"/>
+<g stroke="#118279" stroke-width=".25" fill="none"><circle cx="136.75" cy="95.11" r="1.6"/><path d="M134.45 95.11h4.6M136.75 92.81v4.6"/></g>
+<g stroke="#118279" stroke-width=".25" fill="none"><circle cx="136.75" cy="123.05" r="1.6"/><path d="M134.45 123.05h4.6M136.75 120.75v4.6"/></g>
+<g stroke="#118279" stroke-width=".25" fill="none"><circle cx="85.95" cy="79.87" r="1.6"/><path d="M83.65 79.87h4.6M85.95 77.57000000000001v4.6"/></g>
+<g stroke="#118279" stroke-width=".25" fill="none"><circle cx="84.68" cy="128.13" r="1.6"/><path d="M82.38000000000001 128.13h4.6M84.68 125.83v4.6"/></g>
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="90" cy="111" r="1.75"/><path d="M87.7 111h4.6M90 108.7v4.6"/></g>
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="90" cy="97" r="1.75"/><path d="M87.7 97h4.6M90 94.7v4.6"/></g>
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="120" cy="111" r="1.75"/><path d="M117.7 111h4.6M120 108.7v4.6"/></g>
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="120" cy="97" r="1.75"/><path d="M117.7 97h4.6M120 94.7v4.6"/></g>
+<text x="23" y="103" font-size="3.5" font-weight="700">USB side  →</text>
+<text x="150" y="92" font-size="3.4" font-weight="700">Green</text>
+<text x="150" y="98" font-size="3.5" font-weight="400">Uno holes</text>
+<text x="150" y="112" font-size="3.4" font-weight="700">Orange</text>
+<text x="150" y="118" font-size="3.5" font-weight="400">Clamp screws</text>
+<text x="16" y="147" font-size="4" font-weight="700">02    TWO BACKING STRIPS</text>
+<text x="16" y="154" font-size="3.5" font-weight="400">Center both strips behind P13. The bolts must pass freely through the old window.</text>
+<rect x="84.5" y="164.6" width="11" height="50.8" rx="2" fill="none" stroke="#172839" stroke-width=".3" />
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="90" cy="197" r="1.75"/><path d="M87.7 197h4.6M90 194.7v4.6"/></g>
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="90" cy="183" r="1.75"/><path d="M87.7 183h4.6M90 180.7v4.6"/></g>
+<rect x="114.5" y="164.6" width="11" height="50.8" rx="2" fill="none" stroke="#172839" stroke-width=".3" />
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="120" cy="197" r="1.75"/><path d="M117.7 197h4.6M120 194.7v4.6"/></g>
+<g stroke="#bf511d" stroke-width=".25" fill="none"><circle cx="120" cy="183" r="1.75"/><path d="M117.7 183h4.6M120 180.7v4.6"/></g>
+<text x="16" y="182" font-size="3.5" font-weight="400">Strip length 50.8 mm</text>
+<text x="16" y="189" font-size="3.5" font-weight="400">Width 11 mm</text>
+<text x="140" y="182" font-size="3.5" font-weight="400">30 mm between strips</text>
+<text x="140" y="189" font-size="3.5" font-weight="400">measured at centers</text>
+<text x="140" y="196" font-size="3.5" font-weight="400">14 mm hole pitch</text>
+<text x="16" y="232" font-size="4" font-weight="700">03    DRY FIT ONLY</text>
+<text x="16" y="240" font-size="3.5" font-weight="400">Check all four Uno mounting holes and the shield clearance over the USB socket.</text>
+<text x="16" y="247" font-size="3.5" font-weight="400">Keep power disconnected. Leave room for the cable and verify rear clearance.</text>
+<text x="16" y="254" font-size="3.5" font-weight="400">Do not drill the mask. Use the empty OLED opening for the four clamp bolts.</text>
+<path d="M16 267v6M16 270h50M66 267v6" fill="none" stroke="#172839" stroke-width=".4"/>
+<text x="71" y="271" font-size="3.5" font-weight="700">50 mm</text>
+<text x="16" y="286" font-size="3.1" font-weight="400">Prototype   /   Dimensions in mm   /   Confirm fit before printing the carrier.</text>
+</g></svg>

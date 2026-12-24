@@ -2,11 +2,11 @@
 
 **Current robot** — See [RD6 USB controls](ROBOT-USB.md) for the installed firmware, sonar on G14/G35 and hands-free conversation. The unloaded servo checks below still apply.
 
-**TA demo with AI** — Open [Start-TA-Demo.cmd](scripts/windows/Start-TA-Demo.cmd). Ask any question or type `mic` for five seconds of laptop speech input. Replies use the laptop speakers. Use `mute`, `sound`, `model` or `clear`. Ollama runs Qwen 3 4B Instruct locally. AI and microphone input never issue hardware commands.
+**TA demo with AI** — Open [Start-TA-Demo.cmd](../../scripts/windows/Start-TA-Demo.cmd). Ask any question or type `mic` for five seconds of laptop speech input. Replies use the laptop speakers. Use `mute`, `sound`, `model` or `clear`. Ollama runs Qwen 3 4B Instruct locally. AI and microphone input never issue hardware commands.
 
 To add gestures, close other serial clients and type `usb` with motion power off. Follow the checkout below. Once the checked joint is clear, type `unlock`, then `READY` once. Type `head`, `wave` or `left arm` to request one motion. `stop` locks the session again. The older one-line commands also work. Wheel control, ultrasonic ranging, the onboard mic and displays are disabled in RD5.
 
-Use [Start-Servos.cmd](scripts/windows/Start-Servos.cmd) on the demo laptop. [Start-Showcase.cmd](scripts/windows/Start-Showcase.cmd) detects RD5 too. Close Serial Monitor and any other robot console first. The USB console works offline. Leave the display and microphone alone.
+Use [Start-Servos.cmd](../../scripts/windows/Start-Servos.cmd) on the demo laptop. [Start-Showcase.cmd](../../scripts/windows/Start-Showcase.cmd) detects RD5 too. Close Serial Monitor and any other robot console first. The USB console works offline. Leave the display and microphone alone.
 
 ## Before the first powered test
 
@@ -25,7 +25,7 @@ Use [Start-Servos.cmd](scripts/windows/Start-Servos.cmd) on the demo laptop. [St
 
 ## What the controller checks
 
-[ServoOnly.ino](firmware/Board-sketches/ServoOnly/ServoOnly.ino) uses a finite ESP32 RMT transmission at 50 Hz. Each confirmation selects one joint, with a 1.8-second deadline for the laptop to return a matching one-use token. Signals stay low after setup until a valid command. One sequence runs for 1.2 seconds, ramps between 1450 and 1550 µs, returns to 1500 µs and ends. There is no idle animation, Wi-Fi, voice handler or wheel command. Software cannot control pin levels while the processor resets.
+[ServoOnly.ino](../../firmware/Board-sketches/ServoOnly/ServoOnly.ino) uses a finite ESP32 RMT transmission at 50 Hz. Each confirmation selects one joint, with a 1.8-second deadline for the laptop to return a matching one-use token. Signals stay low after setup until a valid command. One sequence runs for 1.2 seconds, ramps between 1450 and 1550 µs, returns to 1500 µs and ends. There is no idle animation, Wi-Fi, voice handler or wheel command. Software cannot control pin levels while the processor resets.
 
 `status` uses counts observed on the ESP32 pins. The board has no servo power, angle or torque sensor. A fault or a missing response ends the test. Leave servo power off and inspect the circuit before retrying.
 

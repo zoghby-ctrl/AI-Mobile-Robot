@@ -1,12 +1,12 @@
 # ARC firmware
 
-The current pair is [ArcEyes on ESP32](Board-sketches/ArcEyes/ArcEyes.ino) and [RobotFaceUno on Arduino Uno](Board-sketches/RobotFaceUno/RobotFaceUno.ino). See the [connection sheet](../ARC-CONNECTIONS.html) and [stationary demo](../SHOWCASE.md). Keep motor and servo power disconnected.
+The current pair is [ArcEyes on ESP32](Board-sketches/ArcEyes/ArcEyes.ino) and [RobotFaceUno on Arduino Uno](Board-sketches/RobotFaceUno/RobotFaceUno.ino). See the [connection sheet](../docs/hardware/ARC-CONNECTIONS.html) and [stationary demo](../docs/hardware/SHOWCASE.md). Keep motor and servo power disconnected.
 
-For [RobotUSB](Board-sketches/RobotUSB/RobotUSB.ino), use the [RD6 guide](../ROBOT-USB.md). The G34 and microphone wiring below belongs to RD4.
+For [RobotUSB](Board-sketches/RobotUSB/RobotUSB.ino), use the [RD6 guide](../docs/hardware/ROBOT-USB.md). The G34 and microphone wiring below belongs to RD4.
 
 ## RobotDirect 04
 
-Start with the [offline checkout](../ROBOT-CHECK.md) and the [updated power and pin guide](main-controller/README.md). The current build uses one ESP32-WROOM DevKit, three servos, an SPI OLED, a digital mic and an ultrasonic range sensor. The lens is decorative. No camera software or enable GPIO is needed.
+Start with the [offline checkout](../docs/hardware/ROBOT-CHECK.md) and the [updated power and pin guide](main-controller/README.md). The current build uses one ESP32-WROOM DevKit, three servos, an SPI OLED, a digital mic and an ultrasonic range sensor. The lens is decorative. No camera software or enable GPIO is needed.
 
 ## Flash once by USB
 

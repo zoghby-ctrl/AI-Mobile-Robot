@@ -1,8 +1,8 @@
 # Talk to ARC
 
-Use [ARC-TA.cmd](../../scripts/windows/ARC-TA.cmd) for the [battery-free presentation](../../SHOWCASE.md). The laptop provides the microphone and speakers. [Start-TA-Demo.cmd](../../scripts/windows/Start-TA-Demo.cmd) requires the earlier [RD6 build](../../ROBOT-USB.md).
+Use [ARC-TA.cmd](../../scripts/windows/ARC-TA.cmd) for the [battery-free presentation](../../docs/hardware/SHOWCASE.md). The laptop provides the microphone and speakers. [Start-TA-Demo.cmd](../../scripts/windows/Start-TA-Demo.cmd) requires the earlier [RD6 build](../../docs/hardware/ROBOT-USB.md).
 
-For hands-free USB turns, follow the [assembly guide](../../START-HERE.md) and run [Start-Robot-USB.cmd](../../scripts/windows/Start-Robot-USB.cmd) with the DevKit port. The laptop requests five seconds per turn and pauses during playback. Ctrl+C or three empty captures end the session.
+For hands-free USB turns, follow the [assembly guide](../../docs/hardware/README.md) and run [Start-Robot-USB.cmd](../../scripts/windows/Start-Robot-USB.cmd) with the DevKit port. The laptop requests five seconds per turn and pauses during playback. Ctrl+C or three empty captures end the session.
 
 For the **web demo**, use [Start-demo.cmd](../../Start-demo.cmd) after setup. Under **Presentation**, choose **قدم المشروع** or **Present the project**. Use **Start talking** for automatic turn-taking in either language, or tap the small microphone to review a single transcript. On the laptop, the browser uses local Whisper, Kokoro Heart and optional [KemeTone replies](../demo/site/README.md). **End chat** releases the microphone. The 3D preview responds to explicit action commands. See the [demo controls](../demo/README.md).
 

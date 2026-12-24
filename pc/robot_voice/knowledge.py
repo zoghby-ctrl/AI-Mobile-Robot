@@ -178,7 +178,7 @@ FACTS = {
         ),
     ),
     "camera": Fact(
-        "START-HERE.md",
+        "docs/hardware/README.md",
         "I use a separate E S P 32 camera board. It streams video over its own local Wi-Fi network. My voice assistant doesn’t use that video to identify people.",
         (
             "Can the camera tell two people apart?",
@@ -251,7 +251,7 @@ FACTS = {
         ),
     ),
     "port": Fact(
-        "START-HERE.md",
+        "docs/hardware/README.md",
         "Only one program can use the controller’s serial port at a time. Disconnect the browser from the board before starting the microphone demo.",
         (
             "Can the browser and microphone share USB?",

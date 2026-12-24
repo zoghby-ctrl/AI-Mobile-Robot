@@ -1,6 +1,6 @@
 # RD5 servo showcase
 
-**Current robot** — See [RD6 USB controls](ROBOT-USB.md) for the installed firmware, sonar on G14/G35 and hands-free conversation. The unloaded servo checks below still apply.
+**Archived RD5 reference.** For the current stationary configuration, see the [hardware guide](README.md). Keep wheel and servo power disconnected. The procedures below describe earlier bench work.
 
 **TA demo with AI** — Open [Start-TA-Demo.cmd](../../scripts/windows/Start-TA-Demo.cmd). Ask any question or type `mic` for five seconds of laptop speech input. Replies use the laptop speakers. Use `mute`, `sound`, `model` or `clear`. Ollama runs Qwen 3 4B Instruct locally. AI and microphone input never issue hardware commands.
 

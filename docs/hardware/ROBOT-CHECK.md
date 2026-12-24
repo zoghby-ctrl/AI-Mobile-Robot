@@ -1,6 +1,6 @@
 # RobotDirect 04 | one main ESP32, offline
 
-**Earlier revision.** Use [RD6 USB](ROBOT-USB.md) for the installed controller. ECHO now uses G35 with a divider. Leave the robot mic disconnected.
+**Archived RD4 reference.** For the current stationary configuration, see the [hardware guide](README.md). The later [RD6 USB](ROBOT-USB.md) build used a different pin map. Keep motor and servo power disconnected.
 
 **Power down before moving any wire.** The battery button feeds the buck. It is not a software command. For USB data and power, physically isolate the buck's VIN/5V feed first. Keep wheel power isolated. Never connect a motor to an ESP GPIO. On a DevKit, 5V/VIN feeds the regulator, 3V3 feeds the chip, and VN is a different pin (GPIO39). Never put 5 V on VN or another GPIO.
 
@@ -42,4 +42,4 @@ Only the entries with arrows need wires from the ESP32 for this setup. Check the
 
 ## Laptop setup
 
-Use the team's installed voice environment. On a fresh Windows laptop, run [Setup-once.cmd](../../pc/robot_voice/Setup-once.cmd) and install Ollama with `ollama pull qwen3:4b-instruct-2507-q4_K_M` **before** going offline. Model files and passwords are excluded from this kit. Use `scripts/windows/Start-Robot.cmd --port COM9` to choose a USB port, replacing COM9 as needed. Append `--language ar` or `--language en` for short phrases. Ctrl+C or **quit** ends the session. Voice capture and AI replies can take seconds. Never rely on a spoken stop or a laptop link as the physical cutoff.
+On a fresh Windows laptop, run [Setup-once.cmd](../../pc/robot_voice/Setup-once.cmd) and install Ollama with `ollama pull qwen3:4b-instruct-2507-q4_K_M` **before** going offline. Model files and passwords are excluded from this kit. Use `scripts/windows/Start-Robot.cmd --port COM9` to choose a USB port, replacing COM9 as needed. Append `--language ar` or `--language en` for short phrases. Ctrl+C or **quit** ends the session. Voice capture and AI replies can take seconds. Never rely on a spoken stop or a laptop link as the physical cutoff.

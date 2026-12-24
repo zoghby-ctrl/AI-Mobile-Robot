@@ -2,7 +2,7 @@
 
 Show robot state, camera FPS, model latency, Wi-Fi delay, wheel speeds, battery voltage/current, task progress, and safety events. The dashboard should make the computer-architecture tradeoffs visible during the demo.
 
-## Status view (issue #29)
+## Status view
 
 A read-only page showing the simulated robot's status. Python standard library
 only, no install step and no new dependencies (so no requirements file).
@@ -48,7 +48,7 @@ values come from the simulator's `/status`:
 - **lost heartbeat**: `heartbeat_ok` false, `moving` false, both speeds 0.0 (per the issue's contract).
 - **link loss / recovery**: the connection-loss frame clears current values; the following recovery frame supplies a fresh status snapshot.
 
-## Transition history (issue #54)
+## Transition history
 
 The Recent transitions list is derived from successive envelopes returned by the existing `/api/status` dashboard view (which reads only the simulator's `GET /status`). It records connection changes, moving/stopped changes, and non-null action changes. Identical consecutive snapshots do not add entries. The server retains at most 50 entries; previous entries remain visible as history while current status values are unavailable during disconnection. If the status source includes an optional string `stop_reason`, it is shown with the stopped event and in the current status table.
 

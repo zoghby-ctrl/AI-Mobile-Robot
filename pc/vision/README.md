@@ -4,7 +4,7 @@ For the physical ESP32-CAM, see [Robot Vision offline browser viewer](Robot-Visi
 
 Own the camera stream client, OpenCV pipeline, selected detections/tracking, confidence reporting, and optional mapping integration. Start with a stable person/marker detection demo; keep detections timestamped and expire stale results.
 
-## Laptop camera preview (issue #28)
+## Laptop camera preview
 
 Shows what the laptop would see from the robot camera **without any hardware**,
 and reports whether frames are arriving, how old they are, and the FPS.

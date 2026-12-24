@@ -1,5 +1,5 @@
 """Windows-only mic and speaker check. Run with the servo supply OFF.
-Install pyserial, then run py -3 ListenCheck.py COM5 using the actual DevKit port.
+Install pyserial, then run py -3 tools/engineer/monitor.py COM5 using the actual DevKit port.
 Close Serial Monitor first. No cloud services, file recording or servo commands.
 """
 import sys
@@ -37,7 +37,7 @@ def check(port, playback):
 
 def main():
     if sys.platform != "win32" or len(sys.argv) != 2:
-        raise SystemExit("Use Windows and specify the actual USB port, e.g. py -3 ListenCheck.py COM5")
+        raise SystemExit("Use Windows and specify the actual USB port, e.g. py -3 tools/engineer/monitor.py COM5")
     import winsound
     import serial
     name = sys.argv[1].upper()

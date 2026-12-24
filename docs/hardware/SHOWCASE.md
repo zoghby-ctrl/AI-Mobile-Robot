@@ -1,6 +1,6 @@
 # Robot showcase
 
-## Battery-free TA demo
+## Battery-free demonstration
 
 1. Keep the battery and charger physically disconnected, the main switch off and V5 isolated. Leave all wheel and servo power disconnected. Leave the driver installed. Use the existing two laptop USB cables for the linked boards. Power the Uno first, ESP32 second. If moving wires, disconnect all power first.
 2. Leave other robot terminals and Serial Monitor closed. Double-click [ARC-TA.cmd](../../scripts/windows/ARC-TA.cmd). It only opens the known Uno display, with laptop eyes as a fallback. Leave the laptop on its usual network. Local Qwen, Whisper and speech run on this laptop.
@@ -10,7 +10,7 @@
 
 The stationary demo does not exercise the distance sensor or motion. The sensor previously returned no echo. Keep the shared power switch off even if the sensor needs it. The wheel fault remains unresolved.
 
-## Wheel fault for the lab
+## Unresolved wheel fault
 
 The robot has reversed at power changes. Treat the driver as live whenever its motor supply is attached. With all power disconnected, identify the actual supply path and common ground. Check whether the driver still receives power when the main switch is off, including from the charging path. Verify the driver type and any enable straps before changing connections.
 
@@ -22,7 +22,7 @@ For an L298N, both enable inputs must default LOW independently of firmware. A t
 
 The laptop-only [face preview](../software-demo/Robot-Face-Backup.html) works with all hardware powered off. Open it in a browser and press **F** for full screen. Keys **1** through **4** select idle, listening, thinking and speaking. **5** cycles them. This preview runs the same 96 frames locally and sends no commands to either board.
 
-**Current hardware checks** — The corrected TFT connection stayed online on COM8. Red, green, blue and white read back as F800, 07E0, 001F and FFFF. The face was visible. Use `talk face` in scripts/windows/Start-TA-Demo.cmd for a stationary demonstration with the Uno alone. Keep servo and wheel power disconnected for this test.
+**Historical display check** — The corrected TFT connection stayed online on COM8. Red, green, blue and white read back as F800, 07E0, 001F and FFFF. The face was visible. Use `talk face` in scripts/windows/Start-TA-Demo.cmd for a stationary demonstration with the Uno alone. Keep servo and wheel power disconnected for this test.
 
 Run [Start-Showcase.cmd](../../scripts/windows/Start-Showcase.cmd) on the demo laptop. Close Serial Monitor and other robot consoles first. The launcher works offline. It detects the Arduino Uno and main ESP32 separately, and it can start with either board by itself. Restart the launcher after adding a board.
 

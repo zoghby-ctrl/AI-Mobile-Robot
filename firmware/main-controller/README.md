@@ -1,6 +1,6 @@
 # RobotDirect 04 • power and pin guide
 
-**Earlier revision.** The assembled [RD6 robot](../../docs/hardware/ROBOT-USB.md) uses TRIG G14 and protected ECHO G35. Leave G34 unused and the robot microphone disconnected. The table below applies to RD4 only.
+**Earlier revision.** The later [RD6 robot](../../docs/hardware/ROBOT-USB.md) uses TRIG G14 and protected ECHO G35. Leave G34 unused and the robot microphone disconnected. The table below applies to RD4 only.
 
 Use [RobotDirect.ino](../Board-sketches/RobotDirect/RobotDirect.ino) and the [offline control console](../../docs/hardware/ROBOT-CHECK.md). This is the **three-servo SPI** revision for a classic ESP32-WROOM with GPIO16 and GPIO17 available. Older four-servo drawings and the GPIO13 enable diagram do not apply. The camera is decorative.
 

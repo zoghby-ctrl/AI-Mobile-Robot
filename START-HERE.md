@@ -1,4 +1,8 @@
-# RobotDirect engineer handoff
+# ARC engineer handoff
+
+Start with the [battery-free presentation](SHOWCASE.md) and [firmware guide](firmware/README.md). Keep motor and servo power disconnected. For the previous USB build, see [RD6 controls](ROBOT-USB.md).
+
+## Earlier RobotDirect assembly
 
 Use the [wiring and checkout PDF](firmware/main-controller/ECU-Wiring-Direct.pdf) with [RobotDirect.ino](firmware/Board-sketches/RobotDirect/RobotDirect.ino). The main board needs just this one sketch. It contains the display frames and drives all four servo signals directly. Leave the wheel motors disconnected.
 

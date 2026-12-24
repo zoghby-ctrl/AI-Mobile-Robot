@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="665" viewBox="0 0 1150 665">
+ <title>ARC eyes • Signal and ground</title>
+ <desc>With everything unplugged, join GND to GND. Run GPIO27 through 220 and 330 ohm resistors in series to the Uno SCL socket, also called A5. Keep the power supplies separate.</desc>
+ <style>text{font-family:'Segoe UI',sans-serif;fill:#142b42;font-size:21px}.h{font-size:34px;font-weight:700}.b{font-weight:700}.w{fill:white;font-weight:600}.s{font-size:18px}.label{font-size:16px;font-weight:700;letter-spacing:1.8px;fill:#175e61}</style>
+ <rect width="1150" height="665" fill="#eff5f5"/>
+ <text x="46" y="56" class="h">ARC   /   Two wires for the eyes</text>
+ <text x="46" y="94">Unplug both boards first. Keep battery, V5, motor and servo feeds disconnected.</text>
+ <rect x="34" y="122" width="1082" height="327" rx="20" fill="white"/>
+ <text x="65" y="163" class="label">CONNECTIONS ONLY   /   FOLLOW THE PRINTED LABELS</text>
+ <rect x="65" y="195" width="205" height="220" rx="14" fill="#23374d"/>
+ <rect x="880" y="195" width="205" height="220" rx="14" fill="#0b606c"/>
+ <text x="92" y="236" class="w">ESP32</text><text x="906" y="236" class="w">Uno + TFT</text>
+ <text x="249" y="287" text-anchor="end" class="w">GND</text><text x="907" y="287" class="w">GND</text>
+ <text x="249" y="372" text-anchor="end" class="w">G27</text><text x="907" y="372" class="w">SCL (A5)</text>
+ <path d="M270 280H880" stroke="#23374d" stroke-width="6"/>
+ <text x="575" y="260" text-anchor="middle" class="b">1   Shared ground</text>
+ <path d="M270 365H880" stroke="#06836d" stroke-width="6"/>
+ <g stroke="#fff" stroke-width="3"><circle cx="270" cy="280" r="9" fill="#23374d"/><circle cx="880" cy="280" r="9" fill="#23374d"/><circle cx="270" cy="365" r="9" fill="#06836d"/><circle cx="880" cy="365" r="9" fill="#06836d"/></g>
+ <text x="575" y="327" text-anchor="middle" class="b">2   Eye signal • both resistors in one line</text>
+ <g transform="translate(409 345)">
+ <rect width="126" height="40" rx="12" fill="#ecd2a4"/><path stroke="#c3272c" stroke-width="10" d="M20 0V40M43 0V40"/><path stroke="#713922" stroke-width="10" d="M66 0V40"/><path stroke="#b08a23" stroke-width="10" d="M106 0V40"/>
+ <text x="63" y="67" text-anchor="middle" class="b">220 Ω</text></g>
+ <g transform="translate(615 345)">
+ <rect width="126" height="40" rx="12" fill="#ecd2a4"/><path stroke="#f97316" stroke-width="10" d="M20 0V40M43 0V40"/><path stroke="#713922" stroke-width="10" d="M66 0V40"/><path stroke="#b08a23" stroke-width="10" d="M106 0V40"/>
+ <text x="63" y="67" text-anchor="middle" class="b">330 Ω</text></g>
+ <text x="50" y="496" class="label">FRONT VIEW   /   OUTSIDE THE MASK</text>
+ <rect x="150" y="518" width="207" height="124" rx="18" fill="#087184"/>
+ <path d="M157 567H87Q55 567 55 604V642" stroke="#24374b" stroke-width="11" fill="none"/>
+ <rect x="103" y="550" width="52" height="34" rx="5" fill="#425668"/>
+ <rect x="134" y="551" width="25" height="32" fill="#a3b3c3"/>
+ <rect x="163" y="524" width="198" height="112" rx="5" fill="#ac3640"/><rect x="176" y="531" width="171" height="98" rx="6" fill="#142b42"/>
+ <path d="M224 564V596M298 564V596" stroke="#49deff" stroke-width="27" stroke-linecap="round"/>
+ <text x="422" y="507" class="b">Keep the shield seated on the Uno.</text>
+ <text x="422" y="544">Route the power bank cable out the left side.</text>
+ <text x="422" y="581">Support the board and keep pressure off the glass.</text>
+ <text x="422" y="618" class="b" style="fill:#9a3c24">No 5V wire between boards. Insulate loose ends.</text>
+</svg>

@@ -2,7 +2,13 @@
 
 The [camera sketch](../Board-sketches/RobotCamera/) creates its own Wi-Fi access point. It runs independently of the controller, browser rehearsal and laptop voice console.
 
-## Upload and connect
+## Choose one camera firmware
+
+Look for `JPEG check OK` then `Camera Ready!` on Wi-Fi. Test /capture first and close other streams before starting Robot Vision.
+
+For a wired demo upload [RobotCameraUSB](RobotCameraUSB/RobotCameraUSB.ino) instead with the same board and boot procedure. Close Serial Monitor and choose FTDI USB at 1 Mbaud in Robot Vision. This sends 400 × 296 JPEGs in ECUV packets with no Wi-Fi. Five consecutive missing or malformed frames stop the stream. Check power and ribbon seating with power removed, then reset. To restore Wi-Fi flash RobotCamera again. Avoid erasing flash to preserve the saved password.
+
+## Wi-Fi upload and connection
 
 1. Use the [board build guide](../README.md). Keep `partitions.csv`, the headers and `app_httpd.cpp` beside the sketch.
 2. For the handoff’s external USB-to-UART adapter, power the board from regulated 5 V and leave adapter VCC disconnected. Join grounds and cross 3.3 V UART TX/RX to U0R/U0T. Ground IO0 and reset for upload. Remove the strap and reset after uploading.

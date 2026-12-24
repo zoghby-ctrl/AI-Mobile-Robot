@@ -1,8 +1,19 @@
-# ECU Robot Lab · AI Mobile Robot
+# ARC | ECU Robot Lab
 
-[**Open the live demo**](https://ecu-robot-lab.zoghby2007.workers.dev/) · [Run locally](#run-the-demo) · [Presenter script](docs/software-demo/README.md) · [Engineer handoff](START-HERE.md) · [Test results](docs/software-release/qa-verification-record.md)
+ARC is a bilingual mobile robot project at Egyptian Chinese University. Explore the 3D simulator in English or Egyptian Arabic, or use the ESP32 and Arduino Uno for a stationary presentation.
 
-Ask a question in Egyptian Arabic or English, make the robot wave, or explore its camera in 3D. Built by students at Egyptian Chinese University, Robot Lab pairs a browser simulator with a stationary ESP32 bench prototype.
+**Hardware warning**
+The wheels reversed unexpectedly when USB power was lost. For presentations, disconnect the battery, charger, motor power and servo power. Leave the damaged ultrasonic sensor disconnected.
+
+| Goal | Start here |
+| --- | --- |
+| Try the simulator | [Live demo](https://ecu-robot-lab.zoghby2007.workers.dev/) or [run locally](#run-the-demo) |
+| Present with the Uno display | [Stationary setup](SHOWCASE.md) and [ARC-TA.cmd](ARC-TA.cmd) |
+| Check the wiring | [Connection sheet](ARC-CONNECTIONS.html) and [firmware guide](firmware/README.md) |
+| Review the motion finale | [ArcEyes firmware and limitations](ARC-WIFI.md) |
+| Maintain an older build | [RD6 USB](ROBOT-USB.md) or [RobotDirect 04](ROBOT-CHECK.md) |
+
+[Presenter script](docs/software-demo/README.md) | [Engineer handoff](START-HERE.md) | [Test results](docs/software-release/qa-verification-record.md)
 
 ![Robot Lab with the white, orange and black assembly, Arabic prompts and live simulator telemetry](docs/software-release/robot-lab.png)
 
@@ -72,3 +83,7 @@ python pc/qa/blackbox_check.py --use-fixture
 Expect a free port, eight verified scenarios and six passing simulator checks. The [full regression](pc/qa/final_round/README.md) also exercises real loopback services, the hosted build with synthetic audio, C++ host targets and print files. The [release manifest](docs/software-release/release-manifest.md) records the tested revision and dependencies.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Keep credentials, speech models, recordings and generated builds out of Git.
+
+## License
+
+The project's original software and associated documentation are available under the [MIT License](LICENSE). Third-party code, fonts, models and other assets retain their respective licenses. See the [camera license](firmware/Board-sketches/RobotCamera/LICENSE-APACHE-2.0.txt) for the Apache 2.0 terms.

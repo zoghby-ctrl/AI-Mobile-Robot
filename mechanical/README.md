@@ -1,5 +1,7 @@
 # Mechanical handoff
 
+The current [Uno and TFT carrier prototype](RD6-Uno-carrier/README.md) fits over the old P13 aperture by design. Check the template before fabrication. The original print set is unchanged.
+
 Use [PRINT-ORDER.csv](3D-Print-Set/PRINT-ORDER.csv) with the [22 STL files](3D-Print-Set/01-Print-set/) for the current print quote. The quote totals **55 pieces** including spare rails and spacers. The [presentation](../pc/demo/README.md) describes a 37-piece color kit using the same 22 designs. Confirm the copy counts with the workshop. Import at **100% scale in millimetres**. STL files have no embedded unit.
 
 | Part | Copies |

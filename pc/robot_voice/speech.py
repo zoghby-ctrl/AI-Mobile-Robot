@@ -12,6 +12,13 @@ import wave
 
 from .prepare_voice import prepare
 from .knowledge import SPOKEN
+from .identity import GREETING, spoken_name
+
+
+@lru_cache(maxsize=1)
+def greeting_audio():
+    """Cache the fixed greeting only. Never cache a visitor's audio here."""
+    return synthesize_wav(spoken_name(GREETING))
 
 
 def language(text: str) -> str:

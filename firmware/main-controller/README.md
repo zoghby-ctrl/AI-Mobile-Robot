@@ -1,47 +1,57 @@
-# RobotDirect · main ESP32-WROOM
+# RobotDirect 04 • power and pin guide
 
-Use the [single Arduino sketch](../Board-sketches/RobotDirect/RobotDirect.ino) and [wiring PDF](ECU-Wiring-Direct.pdf). GPIO numbers refer to a classic 38-pin WROOM DevKit. Check labels before wiring. Leave wheel motors disconnected.
+**Earlier revision.** The assembled [RD6 robot](../../ROBOT-USB.md) uses TRIG G14 and protected ECHO G35. Leave G34 unused and the robot microphone disconnected. The table below applies to RD4 only.
 
-## Power and signals
+Use [RobotDirect.ino](../Board-sketches/RobotDirect/RobotDirect.ino) and the [offline control console](../../ROBOT-CHECK.md). This is the **three-servo SPI** revision for a classic ESP32-WROOM with GPIO16 and GPIO17 available. Older four-servo drawings and the GPIO13 enable diagram do not apply. The camera is decorative.
 
-Power down for wiring. Use a protected source with a correctly rated fuse and switch, with both buck inputs in parallel. Check module ratings and polarity. Measure each output before attaching loads. Join grounds and keep positive rails separate.
+## Power
 
-| Device | Wiring |
-| --- | --- |
-| DevKit | USB data and power from the laptop. Leave VIN/5V open. |
-| Four MG90S servos | Large buck dedicated to servo power. Confirm the actual voltage and peak current requirements. Use 4.8 V for confirmed Tower Pro MG90S. Return current directly to the distribution block. Provide a physical power cut-off. |
-| Small LM2596 | Regulated 5.0 V to HC-SR04 and one amplifier. Measure under load. |
-| SSD1309 SPI default | Verified 3.3 V panel, GND, D0/CLK 18, D1/MOSI 23, CS 27, DC 26, reset 25 |
-| SSD1309 I²C alternative | Set `ROBOT_OLED_I2C` to 1. 3V3, GND, SDA 21, SCL 22, reset 25 if exposed. Pull-ups to 3V3. Address 0x3C or 0x3D. |
-| INMP441 | VDD 3V3, GND and L/R grounded, SCK 4, WS 19, SD 35 |
-| HC-SR04 | 5 V, GND, TRIG 14. ECHO through 2.2 kΩ to GPIO34, then 3.3 kΩ from GPIO34 to ground. Use 1% resistors and verify the junction before connecting. Never apply 5 V directly. |
-| PAM8403 | Laptop left analogue audio to L input and sleeve to audio ground. Enable mono. One 4 Ω / 3 W speaker across L+ and L−. Neither speaker lead goes to ground. For Bluetooth use a verified XH-A158 instead. |
+- **Switch off and unplug supplies before wiring.** With a normal USB data cable, leave the external 5V/VIN wire disconnected and insulated. For battery operation without USB, a verified regulated 5 V feed may power the DevKit's 5V input if specified by that board. The regulator makes 3.3 V. **VN is GPIO39**, never a power input. See [DevKit power options](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html#power-supply-options).
+- The button switches power. It sends no code command. A Wago connector joins conductors within the same common group. Check the actual part and wiring. Use separate positive and ground groups. Keep independently regulated positive outputs separate. All signal grounds must share a reference. Keep motor and servo return currents out of the DevKit.
+- Keep the wheel branch disconnected for normal bench work. For a shared supply, verify the voltage rating of **every** load and the combined current under load. Measure at a servo connector while pulsing. If the voltage sags, the board resets or a joint binds, cut power. Do not raise a shared rail to make a motor run. Provide a rated fuse, switch and independent motor cutoff.
+- The soldered [PAM8403](https://www.diodes.com/datasheet/download/PAM8403.pdf) can use one speaker across **R+ and R−**. Neither lead goes to GND. Leave L+ and L− open. With 5 V and GND but no analogue signal on **R IN** and input ground, use laptop speakers. For AUX later, route the right headphone signal to R IN with audio ground, starting muted.
 
-## Component diagnostics
+## Actual GPIO numbers
 
-Check servo signal compatibility with 3.3 V and use 10 kΩ signal pull-downs. Support the joints, remove horns and check pulses before applying servo power. Use **115200 baud, 8N1, Newline**. Left and right refer to the robot.
-
-| Joint | GPIO | Centre |
+| Device | Signals | Check |
 | --- | --- | --- |
-| Pan | 16 | `@0c` |
-| Tilt | 17 | `@1c` |
-| Left shoulder | 32 | `@2c` |
-| Right shoulder | 33 | `@3c` |
+| SSD1309 128×64 four-wire SPI | D0/CLK 18, D1/DIN 23, RES 25, DC 26, CS 27 | Verify the exact module supply, GND and rear SPI selection. Use 3.3 V logic. |
+| INMP441 | SCK 4, WS 19, SD 35, VDD 3V3, GND and L/R to ground | Keep the sound hole clear. The [datasheet](https://invensense.tdk.com/wp-content/uploads/2015/02/INMP441.pdf) recommends 100 kΩ from SD to ground if absent. |
+| HC-SR04 | TRIG 14, ECHO via divider to 34 | 5 V supply. ECHO → 2.2 kΩ → GPIO34 junction → 3.3 kΩ → ground. Verify the level. Never put 5 V directly on a GPIO. No echo when the buck is off is expected if it supplies this sensor. |
+| Pan, left shoulder, right shoulder | 16, 32, 33 respectively | Three separate control wires. Tilt is unused. Use the servo-rated external supply and common GND. Check plug order. |
+| L298N IN1…IN4 | 5, 17, 21, 22 | **No EN GPIO**. Never share GPIO16 with a motor input. Verify these wires before testing. |
+| Optional I²C build only | OLED SDA 21, SCL 22, reset 25. L298N IN3/4 move to 18/23. | Requires an I²C-configured panel, a different physical pin map and `ROBOT_OLED_I2C=1`. Never flash this on the SPI wiring. |
 
-Each check selects one joint for about 1.5 seconds at 50 Hz. Suffixes `l`, `c` and `r` select 1450, 1500 and 1550 µs. Send `!` for PWM release. Use the physical power cut-off if a joint binds. Automatic gestures remain simulated.
+## Serial diagnostics
 
-Send `A` to cycle the eyes, `D` to toggle range or `I`, `L`, `T`, `S` for idle, listening, thinking and speaking. Reserve `B` for the USB microphone client. Close Serial Monitor before opening another client.
+Use 115200 baud and Newline. Stop with **!**. Close Serial Monitor before using the laptop console. The board cannot sense servo position or read pixels back from SPI.
 
-### Microphone frame
+| Console | Serial | Result |
+| --- | --- | --- |
+| status | `?` | RD4, uptime, reset reason, range, audio slots and output state |
+| screen | `O` | Reinitialize the panel, light all pixels directly, test card, eyes |
+| pins | `V` | SPI only. Cycle 0 guide, 1 CLK/DIN interchanged, 2 CS/DC interchanged. Use only with the five display pins above. A reset restores 0. |
+| eyes / idle | `A` / `I` | Cycle faces / return to idle. `L`, `T`, `S` select listening, thinking and speaking. `D` toggles range. |
+| slot | `M` | Cycle auto, A, B. The peak-to-peak numbers measure variation, including noise. Compare quiet and speech. |
+| mic | PC only | Play back a five-second robot clip. Use laptop mic until speech is clear. |
+| head / left arm / wave | `@0w` / `@2w` / `@3w` | One 1.2 s gesture, 1450–1550 µs at 50 Hz, then release |
+| center | `@0c`, `@2c`, `@3c` separately | Center one joint at 1500 µs. Suffix l/r gives a small trim. |
+| quick head / quick left / quick right | `@0g` / `@2g` / `@3g` | After checking clearance and attachment only. Faster step sequence, 1410–1590 µs. |
+| stop | `!` | Stop pulses, cancel arming. Does not isolate power. |
+| pair / forget | `P` / `X` | USB only. Start or remove the private Wi-Fi network. |
 
-The [laptop reader](../../pc/robot_voice/controller.py) skips ordinary status lines until it receives the header. A missing I²S driver produces the single line `MIC_UNAVAILABLE`. A successful request produces three consecutive fields.
+**Black screen** — An all-on flash bypasses the bitmaps using the [SSD1309 display commands](https://files.waveshare.com/wiki/2.42inch-OLED-Module/SSD1309Datasheet.pdf). A zero GPIO mismatch mask only checks the ESP32 pin levels. If all profiles stay dark, verify the voltage across the panel's own VCC and GND against its label. With power off check continuity of each wire, solder bridges, RES, CS, DC, the controller model and four-wire SPI mode. Do not guess a higher supply voltage.
 
-| Field | Wire representation |
-| --- | --- |
-| Header | `ECU_AUDIO_MULAW_8000 40000\r\n` |
-| Audio | Exactly 40,000 binary G.711 µ-law bytes, 8 kHz mono for five seconds. Read by byte count, since samples can contain line breaks. |
-| Trailer | `ECU_AUDIO_OK\r\n` or `ECU_AUDIO_FAULT\r\n` |
+**Loose joint** — Stop power, support the arm and check the horn, spline, linkage and retaining screw. If the shaft turns but the limb stays still, fix that linkage first. A buzzing, stalled servo needs immediate power removal. A silent one needs its supply, return and signal checked. With the horn off, establish the center position before assembly.
 
-During capture, `!` requests servo release and `I` cancels the clip. Other bytes are discarded. A failed read or cancellation fills the remainder with µ-law silence and marks the frame faulty. Discard that clip. Telemetry resumes after the trailer.
+## Wheels stay locked by default
 
-The [OLED bench adapter](display/README.md), [expression preview](expressions/README.md) and [virtual drive exercise](control/README.md) are independent development targets.
+The [L298 truth table](https://www.st.com/resource/en/datasheet/l298.pdf#page=8) specifies braking when both inputs are equal and enable is high. No ESP pin drives ENA or ENB. Verify the actual module and enable jumpers. Do not leave enables floating. If strapped high, fitting an enable jumper alone does not command rotation. The 5 V regulator jumper is different. Never put its 5 V on a GPIO.
+
+A software lock starts **after** reset. [GPIO5 is a boot strap](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32/schematic-checklist.html). Keep the driver disabled or motor supply physically isolated during startup and reset. A permanent fix needs defined safe hardware levels at reset. If a wheel runs in idle, cut power and verify IN1–4 at the driver relative to its own ground, motor leads on OUT1–4, and the actual driver model. Check the driver and common ground before blaming the program.
+
+Only after resolving unexpected motion, secure the chassis with wheels clear and an accessible power cutoff. The console requires typed **WHEELS** for every individual request. The board accepts `#ARM` for four seconds, then a single complete packet. Left/right wheel use `#AF` / `#BF`, forward/reverse use `#FF` / `#FR`, turns use `#TF` / `#TR`. The motor input gets a 240 ms finite sequence at 37.5% duty. Opposite input stays low. Wait 500 ms after a stop. Direction depends on actual motor polarity. There is no obstacle avoidance or autonomous driving.
+
+## Voice transport
+
+USB and the private hotspot carry the same frames. A PC sends `B`, reads `ECU_AUDIO_MULAW_8000 40000\r\n`, exactly 40,000 binary G.711 µ-law bytes, then `ECU_AUDIO_OK\r\n`. Discard a failed trailer or an incomplete clip. A stopped controller reports `MIC_UNAVAILABLE` on an I²S fault. The robot records no files. Model text is spoken locally. Only exact user phrases select fixed hardware actions.

@@ -1,230 +1,237 @@
 /*
-ECU ROBOT LAB  /  DIRECT 01  /  MAIN BOARD ONLY  /  15 DEC 2026
-Complete single Arduino sketch, including animated OLED bitmaps at the end.
-Use this pinout instead of the previous controller wiring. No wheel outputs.
-Confirm classic 38-pin ESP32-WROOM-32 DevKit with IO16 and IO17 available.
-Do not use WROVER, S3 or a different pinout. Numbers below are GPIO labels.
-
-ARDUINO IDE
-  Install esp32 by Espressif Systems 2.0.17 and U8g2 2.36.19.
-  Board = ESP32 Dev Module. Open RobotDirect/RobotDirect.ino. Serial = 115200.
-  Default display = SSD1309 128x64 four-wire SPI. For an I2C-configured panel
-  change ROBOT_OLED_I2C to 1 below. Wire one panel interface only.
-
-POWER OFF FOR WIRING. Verify polarity, ratings and voltages BEFORE connecting.
-  First power the DevKit only by USB. Leave VIN/5V unconnected. Never parallel
-  USB and external positive supplies. GPIO pins are 3.3 V signals only.
-  Protected supply -> sized fuse and switch -> both buck INPUTS in parallel.
-  Check full input voltage against the exact modules. Begin on a current-
-  limited bench supply. Join grounds at distribution, keep OUT+ rails separate.
-  Big buck (verify MD-22 label) -> servo rail ONLY. Use 4.8 V for confirmed
-  Tower Pro MG90S, or follow the actual servo datasheet. Check peak capacity,
-  wiring, switch, fuse, voltage sag and heat. Provide a servo power cut-off.
-  Small LM2596 -> measured 5.0 V for HC-SR04 and ONE amplifier.
-  Route servo returns to the big buck, not through the DevKit or breadboard.
-  Power the 3.3 V peripherals within the DevKit regulator's verified budget.
-
-SERVO SIGNALS (50 Hz, direct PWM; no external PWM board)
-  0 head pan GPIO16   1 head tilt GPIO17   2 left arm GPIO32   3 right arm GPIO33
-  Left/right from robot's perspective. Each servo: signal to its GPIO, V+ to
-  big buck, GND to its return. Verify connector order and 3.3 V high acceptance.
-  Add a 10k signal pull-down per channel to common GND during reset. If needed,
-  use a compatible non-inverting buffer with outputs held low on startup.
-
-DISPLAY AND SENSORS
-  SSD1309 3.3 V compatible: VCC=3V3, GND=GND, RES=25 if exposed.
-    SPI D0/CLK=18, D1/DIN=23, CS=27, DC=26. Or I2C SDA=21, SCL=22,
-    address 0x3C/0x3D. Pull-ups to 3V3 only. Verify jumper/interface settings.
-  INMP441: VDD=3V3, GND and L/R=GND, SCK/BCLK=4, WS=19, SD/DOUT -> GPIO35.
-  HC-SR04: VCC=small buck 5V, GND=common, TRIG=14, ECHO via divider:
-    ECHO -> 2.2k -> junction -> 3.3k -> GND. Junction -> GPIO34. Use 1%.
-    5 V in gives 3.0 V nominal. Check junction voltage before connecting.
-    Never connect 5 V to GPIO34. Check TRIG threshold on the actual module.
-
-AUDIO (external analogue path, no ESP32 speaker pin)
-  PAM8403 VCC=small buck 5V, GND=common. Laptop headphone left -> L input,
-  audio ground -> input GND. Enable mono playback on the laptop. Leave the
-  right audio channel unused. One 4-ohm 3 W speaker across OUT L+ and L-.
-  Neither output goes to ground. Never tie channel outputs together. Start muted.
-  If using XH-A158 instead, pair it to the laptop and omit the analogue cable.
-  Check its own polarity, output labels, supply rating and speaker compatibility.
-
-BENCH CHECKS
-  Boot with servo power OFF. Verify idle face and status lines. Serial Monitor:
-  A cycles eyes, I idle, L listen, T think, S speak, D toggles distance.
-  Support the head and arms. Verify PWM with a scope first. Test one unloaded
-  servo with horn removed at a time. Set Serial Monitor to Newline. Send @0c,
-  @1c, @2c or @3c individually to centre. Suffix l or r gives a small trim.
-  Each command releases other channels first. Pulses stop after about 1.5 s.
-  ! requests all PWM off. It does not isolate power. Disconnect power if stuck.
-  Check travel, direction, fit and loading before fitting horns. No automatic
-  gestures or wheel motion. Do not send arbitrary text to the serial port.
-  B is reserved for a laptop client: five seconds of binary microphone audio.
-  Close Serial Monitor before using a USB client. One port owner at a time.
+  ECU RobotDirect 04 | classic ESP32-WROOM DevKit | Arduino ESP32 2.0.17, U8g2 2.36.19
+  Use the updated main-controller README. Disconnect motor & servo power for upload.
+  USB only to power DevKit during bench checks. Never feed two positive supplies.
+  Confirm driver inputs, common ground and safe power-up levels before motor power.
+  No software can force pins low during reset. No camera or ENA/ENB GPIOs.
+  115200 baud, Newline: ? status, O panel test, M change mic slot, ! stop.
+  P enables a private Wi-Fi AP and prints pairing info on USB. X disables it.
+  @0c, @2c, @3c centre one joint. No actuator starts automatically.
 */
 #include <Wire.h>
 #include <U8g2lib.h>
 #include <driver/i2s.h>
-extern const uint8_t eyeFrames[4][24][1024];
+#include <driver/rmt.h>
+#include <WiFi.h>
+#include <Preferences.h>
+#include <esp_system.h>
+
 #ifndef ROBOT_OLED_I2C
-#define ROBOT_OLED_I2C 0   // 1 only for an I2C-configured display
+#define ROBOT_OLED_I2C 0
 #endif
 #if ROBOT_OLED_I2C
 U8G2_SSD1309_128X64_NONAME0_F_HW_I2C oled(U8G2_R0, 25, 22, 21);
+constexpr uint8_t drivePins[] = {5, 17, 18, 23};
+const char panel[] = "I2C";
 #else
 U8G2_SSD1309_128X64_NONAME0_F_4W_SW_SPI oled(U8G2_R0, 18, 23, 27, 26, 25);
+constexpr uint8_t drivePins[] = {5, 17, 21, 22};
+const char panel[] = "SPI TX only";
 #endif
-constexpr i2s_port_t port = I2S_NUM_0;
+extern const uint8_t eyeFrames[4][24][1024];
+constexpr uint8_t jointPins[] = {16, 32, 33};  // @0 pan, @2 left shoulder, @3 right
 constexpr uint8_t trig = 14, echo = 34;
-constexpr size_t audioRate = 8000;
-constexpr size_t audioBytes = 5 * audioRate;
-constexpr unsigned long faceTimeoutMs = 120000;
-bool micReady, oledReady = true;
-unsigned long lastReport;
-// Classic ESP32-WROOM only. Servo power comes from the separate regulated rail.
-// Bench checks only, one unloaded joint at a time. Support all joints during release.
-// Serial Monitor: newline, @0c through @3c to centre, @0l / @0r for trim, ! releases.
-#include <driver/ledc.h>
-constexpr uint8_t jointPins[4] = {16, 17, 32, 33};
-constexpr ledc_mode_t servoMode = LEDC_HIGH_SPEED_MODE;
-constexpr unsigned long maxPulseMs = 1500;
-bool servosReady = false;
-bool pulseActive = false;
-unsigned long pulseStart;
-uint8_t frameState = 0, joint = 0;
-char trimCode;
-unsigned long frameStart;
+constexpr i2s_port_t port = I2S_NUM_0;
+constexpr size_t audioRate = 8000, audioBytes = 5 * audioRate;
+char latestRange[28] = "Range waiting";
+uint32_t lastReport;
+Stream *linkIO = &Serial;
 
-bool initializeServos() {
-  for (uint8_t pin : jointPins) {
-    pinMode(pin, OUTPUT);
-    digitalWrite(pin, LOW);
-  }
-  ledc_timer_config_t timer = {};
-  timer.speed_mode = servoMode;
-  timer.timer_num = LEDC_TIMER_0;
-  timer.duty_resolution = LEDC_TIMER_16_BIT;
-  timer.freq_hz = 50;
-  timer.clk_cfg = LEDC_USE_APB_CLK;
-  if (ledc_timer_config(&timer) != ESP_OK) return false;
-  for (uint8_t ch = 0; ch < 4; ++ch) {
-    ledc_channel_config_t config = {};
-    config.gpio_num = jointPins[ch];
-    config.speed_mode = servoMode;
-    config.channel = ledc_channel_t(ch);
-    config.timer_sel = LEDC_TIMER_0;
-    config.intr_type = LEDC_INTR_DISABLE;
-    config.duty = 0;
-    if (ledc_channel_config(&config) != ESP_OK) return false;
-  }
-  return true;
+// One finite hardware waveform per output. RMT channels 0..3 drive IN1..IN4,
+// 4..6 drive the joints. A zero terminator returns the pin to idle LOW even
+// if the foreground task stalls. Never enable continuous transmission.
+constexpr int pulses = 60;
+constexpr uint32_t driveMs = pulses * 4, servoMs = pulses * 20;
+bool driveReady, servosReady, armed;
+uint32_t armedAt, startedAt, stoppedAt, activeMs;
+uint8_t configured = 0;
+char packet[8];
+uint8_t used;
+uint32_t packetAt;
+bool discardLine;
+
+bool setupOutput(uint8_t index, uint8_t pin) {
+  rmt_config_t cfg = RMT_DEFAULT_CONFIG_TX(gpio_num_t(pin), rmt_channel_t(index));
+  cfg.clk_div = 80; // APB 80 MHz -> 1 us
+  cfg.tx_config.loop_en = false;
+  cfg.tx_config.carrier_en = false;
+  cfg.tx_config.idle_output_en = true;
+  cfg.tx_config.idle_level = RMT_IDLE_LEVEL_LOW;
+  if (rmt_config(&cfg) != ESP_OK) return false;
+  configured |= 1 << index;
+  return rmt_tx_stop(cfg.channel) == ESP_OK;
 }
 
-bool releaseServos() {
-  pulseActive = false;
-  frameState = 0;
-  bool ok = true;
-  for (uint8_t ch = 0; ch < 4; ++ch) {
-    if (ledc_stop(servoMode, ledc_channel_t(ch), 0) != ESP_OK) ok = false;
-  }
-  if (!ok) servosReady = false;
-  return ok;
+void initOutputs() {
+  for (auto pin : drivePins) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
+  for (auto pin : jointPins) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); }
+  driveReady = servosReady = true;
+  for (int i = 0; i < 4; ++i) if (!setupOutput(i, drivePins[i])) driveReady = false;
+  for (int i = 0; i < 3; ++i) if (!setupOutput(i+4, jointPins[i])) servosReady = false;
+  stoppedAt = millis();
 }
 
-void reportServoFault() {
-  servosReady = false;
-  Serial.println("PWM fault. Disconnect servo supply before inspecting.");
-}
-
-void servoTick() {
-  if (frameState && millis() - frameStart >= 900) frameState = 0;
-  if (pulseActive && millis() - pulseStart >= maxPulseMs) {
-    if (!releaseServos()) reportServoFault();
-    else Serial.println("PWM off");
-  }
-}
-
-// No individual letters or numbers can trigger a pulse. Only accept a complete frame.
-bool benchFrame(char c) {
-  servoTick();
-  if (c == '!') {
-    if (!servosReady || !releaseServos()) reportServoFault();
-    else Serial.println("PWM off");
-    return true;
-  }
-  if (c == '@') {
-    frameStart = millis();
-    frameState = 1;
-    return true;
-  }
-  if (!frameState) return false;
-  if (frameState == 1 && c >= '0' && c <= '3') {
-    joint = c - '0';
-    frameState = 2;
-  } else if (frameState == 2 && (c == 'c' || c == 'l' || c == 'r')) {
-    trimCode = c;
-    frameState = 3;
-  } else if (frameState == 3 && (c == '\r' || c == '\n')) {
-    frameState = 0;
-    if (!servosReady || !releaseServos()) { reportServoFault(); return true; }
-    const uint32_t us = trimCode == 'c' ? 1500 : trimCode == 'l' ? 1450 : 1550;
-    const uint32_t ticks = (us * 65536UL + 10000UL) / 20000UL;
-    const auto ch = ledc_channel_t(joint);
-    if (ledc_set_duty(servoMode, ch, ticks) != ESP_OK ||
-        ledc_update_duty(servoMode, ch) != ESP_OK) {
-      releaseServos();
-      reportServoFault();
-    } else {
-      pulseActive = true;
-      pulseStart = millis();
-      Serial.printf("CH%u GPIO%u %lu us for 1.5 s\n", joint, jointPins[joint], (unsigned long)us);
+void stopOutputs() {
+  if (activeMs) stoppedAt = millis();
+  activeMs = 0;
+  armed = false;
+  used = 0;
+  discardLine = false;
+  for (int i = 0; i < 7; ++i) {
+    if ((configured & (1 << i)) && rmt_tx_stop(rmt_channel_t(i)) != ESP_OK) {
+      if (i < 4) driveReady = false;
+      else servosReady = false;
     }
-  } else {
-    frameState = 0;
   }
-  return true;
 }
 
-bool initMic() {
-  i2s_config_t config = {};
-  config.mode = static_cast<i2s_mode_t>(I2S_MODE_MASTER | I2S_MODE_RX);
-  config.sample_rate = 2 * audioRate;
-  config.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
-  config.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
-  config.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-  config.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
-  config.dma_buf_count = 4;
-  config.dma_buf_len = 256;
-  i2s_pin_config_t pins = {};
-  pins.mck_io_num = I2S_PIN_NO_CHANGE;
-  pins.bck_io_num = 4;
-  pins.ws_io_num = 19;
-  pins.data_out_num = I2S_PIN_NO_CHANGE;
-  pins.data_in_num = 35;
-  if (i2s_driver_install(port, &config, 0, nullptr) != ESP_OK) return false;
-  if (i2s_set_pin(port, &pins) == ESP_OK) return true;
-  i2s_driver_uninstall(port);
-  return false;
+void outputTick() {
+  if (armed && millis() - armedAt >= 4000) armed = false;
+  if (used && millis() - packetAt >= 800) { used = 0; discardLine = true; armed = false; }
+  if (activeMs && millis() - startedAt >= activeMs) {
+    stopOutputs();
+    linkIO->println("DONE pulses off");
+  }
 }
 
-uint8_t faceMode = 0;
-bool previewCycle = false, showRange = false;
-unsigned long faceStart, lastFrame;
-char latestRange[28] = "Range: waiting";
+bool playPulses(uint8_t index, int high, int swing) {
+  rmt_item32_t items[pulses+1] = {}; // last item is the stop marker
+  for (int n = 0; n < pulses; ++n) {
+    int width = high;
+    if (swing && n < 48) width += (n / (swing == 50 ? 12 : 8)) % 2 ? swing : -swing;
+    items[n].level0 = 1;
+    items[n].duration0 = width;
+    items[n].duration1 = (index < 4 ? 4000 : 20000) - width;
+  }
+  auto ch = rmt_channel_t(index);
+  return rmt_fill_tx_items(ch, items, pulses+1, 0) == ESP_OK && rmt_tx_start(ch, true) == ESP_OK;
+}
 
+void runPacket(const char *cmd) {
+  bool allowed = armed && millis() - armedAt < 4000;
+  armed = false; // one attempt only
+  if (activeMs) return;
+  if (!strcmp(cmd, "#ARM") && driveReady && millis() - stoppedAt >= 500) {
+    armed = true;
+    armedAt = millis();
+    linkIO->println("ARMED one pulse 4s");
+    return;
+  }
+  bool ok = false;
+  if (strlen(cmd) == 3 && cmd[0] == '@' && strchr("023", cmd[1]) &&
+      strchr("lcrwg", cmd[2]) && servosReady) {
+    int j = cmd[1] == '0' ? 0 : cmd[1] - '1';
+    int width = cmd[2] == 'l' ? 1450 : cmd[2] == 'r' ? 1550 : 1500;
+    activeMs = servoMs;
+    ok = playPulses(4+j, width, cmd[2] == 'w' ? 50 : cmd[2] == 'g' ? 90 : 0);
+  } else if (strlen(cmd) == 3 && cmd[0] == '#' && strchr("ABFT", cmd[1]) &&
+             strchr("FR", cmd[2]) && allowed && driveReady && millis() - stoppedAt >= 500) {
+    bool reverse = cmd[2] == 'R';
+    activeMs = driveMs;
+    // With EN strapped high, pulse one IN per bridge, keep its partner LOW.
+    ok = (cmd[1] == 'B' || playPulses(reverse, 1500, 0)) &&
+         (cmd[1] == 'A' || playPulses(2 + (reverse ^ (cmd[1] == 'T')), 1500, 0));
+  } else {
+    linkIO->println("DENIED check packet, output status or wheel lock");
+    return;
+  }
+  startedAt = millis();
+  if (!ok) {
+    stopOutputs();
+    linkIO->println("FAULT output failed");
+  } else {
+    linkIO->printf("PULSE %s %lu ms\n", cmd, (unsigned long)activeMs);
+  }
+}
+
+// A write-only SPI bus cannot detect a missing panel. Display an unmistakable
+// flash and test card before the original animated face, also on demand.
+bool oledReady, previewCycle, showRange, testing, allPixels;
+uint8_t screenProfile;
+uint8_t faceMode;
+uint32_t faceStart, lastFrame, testStart;
 void setFace(uint8_t mode) {
+  if (allPixels) { oled.sendF("c", 0xA4); allPixels = false; }
   faceMode = mode;
-  previewCycle = false;
+  previewCycle = testing = false;
   faceStart = millis();
 }
 
+void displayTest() {
+  oledReady = true;
+#if ROBOT_OLED_I2C
+  pinMode(25, OUTPUT);
+  digitalWrite(25, LOW);
+  delay(10);
+  digitalWrite(25, HIGH);
+  delay(30);
+  uint8_t addr;
+  for (addr = 0x3C; addr <= 0x3D; ++addr) {
+    Wire.beginTransmission(addr);
+    if (Wire.endTransmission() == 0) break;
+  }
+  if (addr > 0x3D) {
+    oledReady = false;
+    linkIO->println("OLED no I2C response");
+    return;
+  }
+  oled.setI2CAddress(addr << 1);
+#else
+  // Check the levels at the ESP32 pads only. No acknowledgement from the OLED.
+  constexpr uint8_t pins[] = {27, 25, 26, 18, 23};
+  uint32_t mismatch = 0;
+  for (auto pin : pins) {
+    pinMode(pin, OUTPUT);
+    for (int level : {HIGH, LOW, HIGH}) {
+      digitalWrite(pin, level);
+      delayMicroseconds(10);
+      if (digitalRead(pin) != level) mismatch |= 1UL << pin;
+    }
+  }
+  linkIO->printf("SPI GPIO readback mismatch mask 0x%08X (ESP pads only)\n", mismatch);
+  // Only these five existing OLED signal wires participate. Profile 0 is the
+  // original guide. The two optional profiles check common pair reversals.
+  u8x8_SetPin_4Wire_SW_SPI(oled.getU8x8(), screenProfile == 1 ? 23 : 18,
+    screenProfile == 1 ? 18 : 23, screenProfile == 2 ? 26 : 27,
+    screenProfile == 2 ? 27 : 26, 25);
+  oled.getU8x8()->byte_cb = u8x8_byte_4wire_sw_spi;  // conservative setup/hold timing
+#endif
+  oled.begin();
+  oled.sendF("ca", 0xFD, 0x12);  // SSD1309 unlock
+  oled.sendF("ca", 0xA8, 0x3F);
+  oled.sendF("ca", 0xD3, 0x00);
+  oled.setPowerSave(0);
+  oled.setContrast(100);
+  setFace(0);
+  oled.clearBuffer();
+  oled.drawFrame(0, 0, 128, 64);
+  oled.sendBuffer();
+  oled.sendF("c", 0xA5);  // light all pixels even if the RAM writes failed
+  allPixels = true;
+  testing = true;
+  testStart = millis();
+  linkIO->printf("OLED %s profile %u test sent. Look for white, RD4, eyes.\n", panel, screenProfile);
+}
+
 void animateFace() {
-  unsigned long now = millis();
-  if (!oledReady || now - lastFrame < 90) return;
-  // Recover from a laptop disconnect while listening, thinking or speaking.
-  if (!previewCycle && faceMode && now - faceStart >= faceTimeoutMs) setFace(0);
+  uint32_t now = millis();
+  if (!oledReady || now - lastFrame < 95) return;
   lastFrame = now;
-  unsigned long frame = (now - faceStart) / 95;
+  if (testing && now - testStart < 1100) return;
+  if (allPixels) { oled.sendF("c", 0xA4); allPixels = false; }
+  if (testing && now - testStart < 3800) {
+    oled.clearBuffer();
+    oled.drawFrame(0, 0, 128, 64);
+    oled.setFont(u8g2_font_6x12_tf);
+    oled.drawStr(12, 18, "ROBOT DIRECT  RD4");
+    oled.drawStr(12, 36, panel);
+    for (int x = 12; x < 116; x += 8) oled.drawBox(x, 45, 4, 10);
+    oled.sendBuffer();
+    return;
+  }
+  testing = false;
+  if (!previewCycle && faceMode && now - faceStart >= 120000) setFace(0);
+  uint32_t frame = (now - faceStart) / 95;
   uint8_t mode = previewCycle ? (frame / 24) % 4 : faceMode;
   oled.clearBuffer();
   oled.drawXBMP(0, 0, 128, 64, eyeFrames[mode][frame % 24]);
@@ -235,8 +242,67 @@ void animateFace() {
   oled.sendBuffer();
 }
 
-// B requests exactly five seconds of 8 kHz G.711 mu-law audio over the
-// existing 115200 baud USB UART. Keep binary payload and diagnostics separate.
+// Read both 32-bit slots of each INMP441 frame. Measure changing signal
+// (peak to peak, in signed 24-bit units), not a DC offset or driver status.
+bool micReady;
+uint8_t micMode = 0, slot = 0;  // 0 automatic, 1 slot A, 2 slot B
+int32_t audioBuf[512], lowSample[2], highSample[2];
+uint32_t frames, span[2];
+
+bool initMic() {
+  i2s_config_t cfg = {};
+  cfg.mode = i2s_mode_t(I2S_MODE_MASTER | I2S_MODE_RX);
+  cfg.sample_rate = 2 * audioRate;
+  cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
+  cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
+  cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
+  cfg.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
+  cfg.dma_buf_count = 8;
+  cfg.dma_buf_len = 128;
+  i2s_pin_config_t pins = {};
+  pins.mck_io_num = pins.data_out_num = I2S_PIN_NO_CHANGE;
+  pins.bck_io_num = 4;
+  pins.ws_io_num = 19;
+  pins.data_in_num = 35;
+  if (i2s_driver_install(port, &cfg, 0, nullptr) != ESP_OK) return false;
+  if (i2s_set_pin(port, &pins) == ESP_OK) return true;
+  i2s_driver_uninstall(port);
+  return false;
+}
+
+void meter() {
+  if (!micReady) return;
+  for (int block = 0; block < 6; ++block) {
+    size_t bytes = 0;
+    if (i2s_read(port, audioBuf, sizeof(audioBuf), &bytes, 0) != ESP_OK || !bytes) break;
+    for (size_t i = 0; i+1 < bytes / sizeof(int32_t); i += 2) {
+      for (int k = 0; k < 2; ++k) {
+        int32_t x = audioBuf[i+k] >> 8;
+        if (!frames || x < lowSample[k]) lowSample[k] = x;
+        if (!frames || x > highSample[k]) highSample[k] = x;
+      }
+      ++frames;
+    }
+  }
+}
+
+void report() {
+  for (int k = 0; k < 2; ++k) span[k] = frames ? highSample[k] - lowSample[k] : 0;
+  if (!micMode && frames) {
+    // Ignore a near rail-to-rail slot if the other slot has a usable signal.
+    bool validA = span[0] > 16 && span[0] < 16000000;
+    bool validB = span[1] > 16 && span[1] < 16000000;
+    if (validA != validB) slot = validB;
+    else if (span[1-slot] > 2 * span[slot]) slot = 1-slot;
+  }
+  const char *state = !micReady ? "I2S fault" : !frames ? "no samples" :
+                      span[slot] <= 16 ? "FLAT" : span[slot] >= 16000000 ? "rail/noise" : "signal";
+  Serial.printf("%s | mic pp A=%u B=%u %c %s | servo %s | wheels %s | %s\n",
+    latestRange, span[0], span[1], 'A'+slot, state, servosReady ? "configured" : "fault",
+    !driveReady ? "fault" : armed ? "armed" : "locked", panel);
+  frames = 0;
+}
+
 uint8_t encodeMuLaw(int sample) {
   const int sign = sample < 0 ? 0x80 : 0;
   int magnitude = min(abs(sample), 32635) + 132;
@@ -245,120 +311,222 @@ uint8_t encodeMuLaw(int sample) {
   return ~(sign | (exponent << 4) | ((magnitude >> (exponent + 3)) & 15));
 }
 
-void captureVoice() {
-  if (!micReady) {
-    setFace(0);
-    Serial.println("MIC_UNAVAILABLE");
-    return;
-  }
-  setFace(1);
-  int32_t samples[256];
-  uint8_t encoded[128];
-  size_t bytes = 0;
-  // Discard old DMA blocks from idle time.
-  for (int j = 0; j < 10; ++j) {
-    if (i2s_read(port, samples, sizeof(samples), &bytes, 0) != ESP_OK || !bytes) break;
-  }
-  Serial.printf("ECU_AUDIO_MULAW_%u %u\r\n", audioRate, audioBytes);
-  const unsigned long start = millis();
-  bool good = true, releaseFailed = false;
-  for (size_t sent = 0; sent < audioBytes;) {
-    // A release request must not wait for the entire five-second capture.
-    // Discard other bench commands so a queued trim cannot move a servo later.
-    while (Serial.available()) {
-      const int key = Serial.read();
-      if (key == '!' && servosReady && !releaseServos()) releaseFailed = true;
-      if (key == 'I') good = false;
+// Network is opt-in. Only USB may provision/erase the random AP key.
+// One station, one TCP owner. USB stop remains available while paired.
+Preferences prefs;
+WiFiServer server(8240, 1);
+WiFiClient peer;
+bool network, wireless;
+char ssid[28];
+
+void startNetwork(bool provision) {
+  String key = prefs.getString("key", "");
+  if (!provision && key.length() != 20) return;
+  if (!network) {
+    WiFi.persistent(false);
+    if (!WiFi.mode(WIFI_AP)) { Serial.println("AP mode failed"); return; }
+    snprintf(ssid, sizeof(ssid), "RobotDirect-%06X", (unsigned)(ESP.getEfuseMac() & 0xffffff));
+    if (key.length() != 20) {
+      const char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      for (int n = 0; n < 20; ++n) key += alphabet[esp_random() & 31];
     }
-    const size_t wanted = min(sizeof(encoded), audioBytes - sent);
-    const size_t required = wanted * 2 * sizeof(int32_t);
-    bytes = 0;
+    if (key.length() == 20 && WiFi.softAP(ssid, key.c_str(), 6, false, 1)) {
+      server.begin();
+      network = bool(server);
+    }
+    if (!network) {
+      WiFi.mode(WIFI_OFF);
+      Serial.println("AP startup failed");
+      return;
+    }
+    if (provision && !prefs.putString("key", key)) Serial.println("AP settings not saved");
+    Serial.printf("AP %s | USB P for password, X to forget\n", ssid);
+  }
+  if (provision) Serial.printf("Private AP %s | password %s | 192.168.4.1\n", ssid, key.c_str());
+}
+
+void dropPeer() {
+  stopOutputs();
+  peer.stop();
+  wireless = false;
+  linkIO = &Serial;
+  setFace(0);
+}
+
+void serviceNetwork() {
+  if (!network) return;
+  if (wireless && !peer.connected()) dropPeer();
+  if (server.hasClient()) {
+    WiFiClient next = server.available();
+    if (wireless || activeMs || armed || !next) { next.stop(); return; }
+    stopOutputs();
+    peer = next;
+    peer.setNoDelay(true);
+    wireless = true;
+    linkIO = &peer;
+    Serial.println("Wi-Fi control connected. USB ! stop or X disconnect.");
+  }
+}
+
+void captureVoice() {
+  if (!micReady) { linkIO->println("MIC_UNAVAILABLE"); return; }
+  setFace(1);
+  lastFrame = millis() - 100;
+  animateFace();
+  uint8_t encoded[128];
+  size_t bytes;
+  for (int j = 0; j < 10; ++j) {
+    if (i2s_read(port, audioBuf, sizeof(audioBuf), &bytes, 0) != ESP_OK || !bytes) break;
+  }
+  linkIO->printf("ECU_AUDIO_MULAW_%u %u\r\n", audioRate, audioBytes);
+  uint32_t start = millis();
+  int dc = 0;
+  bool good = true;
+  for (size_t sent = 0; sent < audioBytes;) {
+    if (wireless && !peer.connected()) { dropPeer(); return; }
+    while (linkIO->available()) {
+      int key = linkIO->read();
+      if (key == '!' || key == 'I') good = false;
+    }
+    if (wireless && Serial.available() && Serial.read() == '!') good = false;
+    const size_t count = min(sizeof(encoded), audioBytes - sent);
+    const size_t required = count * 4 * sizeof(int32_t);
     if (!good || millis() - start > 6000 ||
-        i2s_read(port, samples, required, &bytes, pdMS_TO_TICKS(100)) != ESP_OK ||
-        bytes != required) {
-      // Preserve the frame boundary but stop retrying a failed I2S read.
-      memset(encoded, 0xFF, wanted);
+        i2s_read(port, audioBuf, required, &bytes, pdMS_TO_TICKS(100)) != ESP_OK || bytes != required) {
+      memset(encoded, 0xFF, count);
       good = false;
     } else {
-      for (size_t i = 0; i < wanted; ++i) {
-        int a = samples[2*i] >> 15, b = samples[2*i+1] >> 15;
-        encoded[i] = encodeMuLaw((a + b) / 2);
+      for (size_t i = 0; i < count; ++i) {
+        int a = audioBuf[4*i+slot] >> 12, b = audioBuf[4*i+slot+2] >> 12;
+        int sample = (a+b)/2;
+        if (!sent && !i) dc = sample;
+        dc += (sample - dc) / 32;
+        encoded[i] = encodeMuLaw(sample - dc);
       }
     }
-    Serial.write(encoded, wanted);
-    sent += wanted;
-    if (good) animateFace();
+    if (linkIO->write(encoded, count) != count) {
+      if (wireless) dropPeer();
+      else setFace(0);
+      return;
+    }
+    sent += count;
   }
-  Serial.println(good ? "ECU_AUDIO_OK" : "ECU_AUDIO_FAULT");
-  if (releaseFailed) reportServoFault();
+  linkIO->println(good ? "ECU_AUDIO_OK" : "ECU_AUDIO_FAULT");
   setFace(good ? 2 : 0);
 }
 
+void statusLine() {
+  linkIO->printf("RD4 %s | %s | mic pp A=%u B=%u use=%c %s | servo=%s drive=%s | reset=%d up=%lus\n",
+    panel, latestRange, span[0], span[1], 'A'+slot, !micReady ? "fault" : micMode ? "manual" : "auto",
+    servosReady ? "ready" : "fault", !driveReady ? "fault" : armed ? "armed" : "locked",
+    int(esp_reset_reason()), millis()/1000UL);
+}
+
 void command(char c) {
-  if (benchFrame(c)) return;
-  if (c == 'B' && servosReady && !releaseServos()) reportServoFault();
-  if (c == 'B') { captureVoice(); return; }
-  const char* modes = "ILTS";
-  const char* match = c ? strchr(modes, c) : nullptr;
+  outputTick();
+  if (c == '!') {
+    stopOutputs();
+    linkIO->println("STOP pulses off, wheels locked");
+    return;
+  }
+  if (activeMs) {
+    if (c == '?') statusLine();
+    else if (c == '@' || c == '#' || c == 'O') linkIO->println("DENIED wait for pulses to finish");
+    return;  // never queue actions during a pulse
+  }
+  if (c == '\r' || c == '\n') {
+    if (used && !discardLine) {
+      packet[used] = 0;
+      used = 0;
+      runPacket(packet);
+    }
+    used = 0;
+    discardLine = false;
+    return;
+  }
+  if (discardLine) return;
+  if (used || c == '@' || c == '#') {
+    if (!used) packetAt = millis();
+    if (used < sizeof(packet)-1 && c >= '!' && c <= '~') packet[used++] = c;
+    else { used = 0; armed = false; discardLine = true; }
+    return;
+  }
+  armed = false;
+  const char *modes = "ILTS";
+  const char *match = c ? strchr(modes, c) : nullptr;
   if (match) { setFace(match - modes); return; }
-  if (c == 'A') { previewCycle = true; faceStart = millis(); return; }
-  if (c == 'D') { showRange = !showRange; return; }
+  switch (c) {
+    case '?': statusLine(); break;
+    case 'B': captureVoice(); break;  // binary, PC only
+    case 'O': displayTest(); break;
+#if !ROBOT_OLED_I2C
+    case 'V': screenProfile = (screenProfile+1) % 3; displayTest(); break;
+#endif
+    case 'A': setFace(0); previewCycle = true; break;
+    case 'D': showRange = !showRange; break;
+    case 'M':
+      micMode = (micMode+1) % 3;
+      if (micMode) slot = micMode-1;
+      statusLine();
+      break;
+    case 'P': if (!wireless) startNetwork(true); break;
+    case 'X':
+      if (!wireless) {
+        if (network) { server.end(); WiFi.mode(WIFI_OFF); network = false; }
+        prefs.remove("key");
+        Serial.println("Wi-Fi off, key cleared");
+      }
+      break;
+    default: discardLine = true; break;
+  }
 }
 
 void setup() {
-  // Absorb UART bursts while a full OLED buffer is being transferred.
+  initOutputs();
   Serial.setTxBufferSize(2048);
   Serial.begin(115200);
   pinMode(trig, OUTPUT);
   digitalWrite(trig, LOW);
   pinMode(echo, INPUT);
-  servosReady = initializeServos();
+  Serial.println("RobotDirect RD4 | idle | ! stop | ? status | O OLED | M mic | P Wi-Fi");
+  delay(300);
 #if ROBOT_OLED_I2C
-  if (!Wire.begin(21, 22, 100000)) oledReady = false;
-  // Release reset before probing modules that expose the reset pin.
-  pinMode(25, OUTPUT);
-  digitalWrite(25, LOW);
-  delay(10);
-  digitalWrite(25, HIGH);
-  delay(30);
-  uint8_t addr;
-  for (addr = 0x3C; oledReady && addr <= 0x3D; ++addr) {
-    Wire.beginTransmission(addr);
-    if (Wire.endTransmission() == 0) break;
-  }
-  oledReady = oledReady && addr <= 0x3D;
-  if (oledReady) oled.setI2CAddress(addr << 1);
-  else Serial.println("OLED missing at 0x3C/0x3D. Check I2C mode, reset and wiring.");
+  Wire.begin(21, 22, 100000);
 #endif
-  if (oledReady) oled.begin();
+  displayTest();
   micReady = initMic();
-  Serial.printf("RobotDirect | PWM %s | mic I2S %s | @0c + newline | ! release\n",
-                servosReady ? "ready" : "fault", micReady ? "ready" : "fault");
+  if (prefs.begin("rd4", false)) startNetwork(false);
+  statusLine();
 }
 
 void loop() {
-  servoTick();
-  for (int n = 0; n < 32 && Serial.available(); ++n) command(Serial.read());
-  animateFace();
-  if (millis() - lastReport < 500) return;
-  lastReport = millis();
-  digitalWrite(trig, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(trig, LOW);
-  unsigned long us = pulseIn(echo, HIGH, 30000);
-  if (us) snprintf(latestRange, sizeof(latestRange), "Range %.1f cm", us * 0.01715);
-  else snprintf(latestRange, sizeof(latestRange), "Range: no echo");
-  long peak = -1;
-  if (micReady) {
-    int32_t buf[256];
-    size_t count = 0;
-    if (i2s_read(port, buf, sizeof(buf), &count, pdMS_TO_TICKS(25)) == ESP_OK && count) {
-      peak = 0;
-      for (size_t i = 0; i < count / sizeof(buf[0]); i++) peak = max(peak, labs(buf[i] >> 8));
+  outputTick();
+  serviceNetwork();
+  if (wireless) {
+    for (int n = 0; n < 32 && Serial.available(); ++n) {
+      char c = Serial.read();
+      if (c == '!') command('!');
+      if (c == 'X') { dropPeer(); command('X'); break; }
     }
   }
-  Serial.printf("%s  |  mic peak %ld\n", latestRange, peak);
+  for (int n = 0; n < 32 && linkIO->available(); ++n) command(linkIO->read());
+  if (!activeMs && !used) {
+    animateFace();
+    meter();
+    if (millis() - lastReport >= 500) {
+      lastReport = millis();
+      digitalWrite(trig, HIGH);
+      delayMicroseconds(10);
+      digitalWrite(trig, LOW);
+      unsigned long us = pulseIn(echo, HIGH, 30000);
+      if (us) snprintf(latestRange, sizeof(latestRange), "Range %.1f cm", us * 0.01715);
+      else snprintf(latestRange, sizeof(latestRange), "Range no echo");
+      report();
+    }
+  }
+  delay(1);
 }
+
 
 // OLED bitmap data follows. All user settings are at the top.
 const uint8_t PROGMEM eyeFrames[4][24][1024]={

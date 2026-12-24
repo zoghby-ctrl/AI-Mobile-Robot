@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; connect-src blob: http://192.168.4.1 http://192.168.4.1:81; img-src blob: data:">
+<title>ECU • Robot Vision</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101112;color:#f8f8f6;font:15px/1.5 'Segoe UI',sans-serif;--a:#ff792e;--b:#343638}
+main{max-width:1230px;margin:auto;padding:3vh 4vw}header,.row,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding-bottom:22px;border-bottom:1px solid var(--b)}strong{font-size:19px;letter-spacing:-.5px}b,summary{color:var(--a)}.tag,small,footer{font:12px/1.6 Consolas,monospace;color:#b4b7b9;letter-spacing:1px}
+h1{font-size:clamp(28px,4vw,47px);margin:20px 0;letter-spacing:-1.8px;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px}section,aside{min-width:0}
+#stage{position:relative;background:radial-gradient(ellipse,#26282a,transparent 68%),#080909;border-radius:17px;overflow:hidden;aspect-ratio:4/3;border:1px solid var(--b)}
+canvas,#empty{position:absolute;inset:0;width:100%;height:100%}#empty{display:grid;place-content:center;text-align:center;padding:24px;color:#bec0c1}
+[hidden]{display:none!important}svg{color:var(--a);margin:0 auto 15px}#empty strong{color:white;margin-bottom:6px}
+aside{background:#1b1c1e;padding:21px;border:1px solid var(--b);border-radius:17px}
+h2{font-size:18px;margin:0 0 12px}hr{border:0;border-top:1px solid var(--b);margin:19px 0}
+button,input,select{background:#27292b;color:white;border:1px solid #424446;font:inherit;border-radius:9px;padding:10px 12px;min-width:0}
+button,select,summary{cursor:pointer}button{font-weight:600}button:hover{border-color:var(--a)}button:disabled{opacity:.45;cursor:default}#connect{background:var(--a);color:#161616;border:none;padding:12px 20px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--a)}.row{margin:10px 0}select,#name{width:100%}p{font-size:14px;color:#bfc2c5;margin:8px 0}
+#message{color:#f3c69f}#metrics{margin:12px 0}#faces{font-size:16px;overflow-wrap:anywhere}
+footer{margin:24px 0;border-top:1px solid var(--b);padding-top:14px}pre{white-space:pre-wrap}#people button{font-size:13px;padding:4px 10px}
+@media(max-width:810px){.grid{grid-template-columns:1fr}main{padding:18px}.tag{letter-spacing:0}#connect{padding:10px}.line{flex-wrap:wrap}}
+#people .row{overflow-wrap:anywhere}#people button{flex-shrink:0}#erase{font-size:13px}#link{min-height:42px}
+#stage.stalled #video{opacity:.24}#stage.stalled #empty span{display:none}
+</style>
+<main>
+<header><strong><b>ECU</b> / Robot Vision</strong><span class="tag">OFFLINE EDITION</span></header>
+<div class="line"><h1>Camera monitor</h1><button id="connect">Connect camera</button></div>
+<div class="grid"><section>
+<div id="stage"><canvas id="video"></canvas><canvas id="boxes"></canvas>
+<div id="empty">
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 22V7h16m20 0h16v15M6 42v15h16m20 0h16V42"/><circle cx="32" cy="32" r="13"/><circle cx="32" cy="32" r="4" fill="currentColor"/></svg>
+<strong id="state">Waiting for camera</strong>
+<span id="instructions">Join ECU-RobotCam-… and close the original stream.<br>Stay connected when Windows says “No internet”.</span>
+</div></div>
+<div class="row" id="metrics"><small id="rate">NO SIGNAL</small><small id="engine">LOADING MODELS</small></div>
+<div id="faces" aria-live="polite"></div><p id="message" role="status"></p>
+</section>
+<aside>
+<h2>Camera source</h2>
+<select id="source" aria-label="Camera source"><option value="wifi">Wi-Fi · RobotCamera</option><option value="usb">FTDI · USB 1 Mbaud</option></select>
+<p id="wired" hidden>Requires the separate USB sketch. Close Serial Monitor and select the camera adapter. The viewer only reads video.</p>
+<hr><h2>Image</h2>
+<select aria-label="Stream quality" id="preset"><option value="auto">Auto · prioritize motion</option><option value="6">Smooth · 400 × 296</option><option value="8">Clear · 640 × 480</option><option value="5">Fast · 320 × 240</option><option value="9">Still detail · 800 × 600</option></select>
+<p id="link">Auto adjusts resolution and JPEG compression to match your connection.</p>
+<label class="row">Grayscale preview<input type="checkbox" id="gray"></label>
+<label class="row">Low light<input type="checkbox" id="lift" checked></label>
+<hr>
+<h2>Face analysis</h2>
+<label class="row">Detect faces<input type="checkbox" id="detect" checked></label>
+<label class="row">Recognize enrolled faces<input type="checkbox" id="recognize"></label>
+<p id="tip">Enable recognition to use saved profiles. Only enroll with consent.</p>
+<div id="enrollment" hidden>
+<label class="row">Remember new faces<input type="checkbox" id="remember" checked></label>
+<p id="storage" role="status">Opening local profiles…</p>
+<div class="row"><input id="name" maxlength="28" aria-label="Display name" placeholder="Display name"><button id="enroll">Enroll</button></div>
+<div id="people"></div>
+<button id="erase" hidden>Forget everyone</button>
+<p>Only enroll with consent. Saved names and face measurements stay in this browser, unencrypted. No photos are saved. Use a private laptop.</p>
+</div>
+<hr>
+<small id="transport">LOCAL CAMERA · 192.168.4.1</small>
+<p id="wirelessHint">Use one viewer at a time. Keep the camera near the laptop and light faces from the front.</p>
+<details><summary>How the AI works</summary>
+<p>Tiny Face Detector finds human faces. If no face is found, it checks again at a second image scale. With recognition enabled, one model locates 68 landmarks and another computes 128 numbers per face. The viewer compares them with three samples per enrolled name and shows Unknown for uncertain matches.</p>
+<p>All models run locally on the laptop, separately from video playback. AI timing measures analysis of sampled frames. Matches can be wrong. This is for demonstrations, not access control.</p></details>
+</aside></div>
+<footer><span>ECU / AI MOBILE ROBOT</span><span>ESP32-CAM</span></footer>
+<details><summary>Model credits &amp; license</summary><pre>@vladmandic/face-api 1.7.15 · Tiny Face Detector, 68-point landmarks, face recognition
+Based on face-api.js by Vincent Mühler and TensorFlow.js (Apache 2.0).
+LICENSE_TEXT</pre></details>
+</main>
+<script id="worker" type="text/plain">/*LIB*/
+const models=/*MODELS*/,wasm=/*WASM*/;
+/*WORKER*/</script>
+<script>/*APP*/</script>
+</html>

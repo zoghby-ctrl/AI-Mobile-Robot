@@ -7,7 +7,10 @@ from pathlib import Path
 from threading import Event, Thread
 import unittest
 
-import simulator as s
+if __package__:
+    from . import simulator as s
+else:
+    import simulator as s
 
 logging.disable(logging.CRITICAL)
 

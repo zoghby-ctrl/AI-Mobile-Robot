@@ -9,10 +9,21 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 import warnings
 
 from pc.agent.chat import MAX_REPLY_CHARS, offline_fallback
+from .identity import PERSONA, introduction
 from .speech import language
 from .presentation import lookup
 
 OLLAMA_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
+RD4_INSTRUCTIONS = PERSONA + (
+    "Give at most two short "
+    "spoken sentences. The main ESP32 handles the OLED eyes, microphone, ultrasonic sensor, "
+    "head pan and two shoulders. The camera lens is decorative. The laptop runs Whisper, "
+    "Qwen and plays the sound locally, connected by USB data cable or the ESP32's private "
+    "Wi-Fi hotspot. No internet is needed. Dedicated commands like 'wave' and 'look left' "
+    "request short gestures. Wheel tests require manual confirmation. Your replies cannot "
+    "control hardware. Never claim to see, move or verify a physical result. Do not invent "
+    "specifications or measurements."
+)
 INSTRUCTIONS = (
     "You are the ECU student robot at Egyptian Chinese University. "
     "Never invent a name, job, or project details. Keep answers to two short spoken sentences. "
@@ -27,6 +38,8 @@ INSTRUCTIONS = (
 
 
 def fact_card(question: str) -> str:
+    if intro := introduction(question):
+        return intro
     if language(question) == "ar":
         return offline_fallback(question)
     key = " ".join(question.casefold().split()).rstrip("?.!")
@@ -35,7 +48,6 @@ def fact_card(question: str) -> str:
             "I can answer questions and show expressions. "
             "The laptop simulator can wave, smile and stop."
         ),
-        "who are you": "I’m the student robot at Egyptian Chinese University.",
         "what does the simulator demonstrate": (
             "The simulator can wave, smile and stop. If the heartbeat drops, "
             "the simulated wheels stop after about a second."
@@ -108,13 +120,15 @@ def model_options() -> dict:
 
 def get_answer(
     question: str, history: list[dict], cloud: tuple[str, str] | None, model: str | None,
-    *, port: int = 11434, timeout: int = 45
+    *, port: int = 11434, timeout: int = 45, rd4: bool = False
 ) -> tuple[str, str]:
-    prepared = lookup(question)
+    if rd4 and (intro := introduction(question)):
+        return "ARC", intro
+    prepared = None if rd4 else lookup(question)
     if prepared and cloud is None:
         return "Offline fact card", prepared
     expected = language(question)
-    instructions = INSTRUCTIONS + (
+    instructions = (RD4_INSTRUCTIONS if rd4 else INSTRUCTIONS) + (
         " Reply only in colloquial Egyptian Arabic using Arabic script. اتكلم بالمصري ببساطة ومن غير تريقة."
         if expected == "ar" else " Reply only in conversational American English."
     )
@@ -167,4 +181,8 @@ def get_answer(
         except errors as error:
             print("Local model unavailable.", type(error).__name__)
 
+    if rd4:
+        return "Offline", ("الموديل المحلي مش متاح. جرب أمر مباشر زي حرك إيدك."
+                           if expected == "ar" else
+                           "Local chat is unavailable. Direct commands like wave still work.")
     return "Offline fact card", fact_card(question)

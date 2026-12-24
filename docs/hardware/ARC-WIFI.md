@@ -37,11 +37,11 @@ The Wi-Fi status query is `WHEELS`. USB `!` and Wi-Fi `STOP` cancel pending requ
 3. Disconnect both USB cables, power bank and all other power before wiring. Use only the matching ArcEyes and RobotFaceUno builds.
 4. Connect ESP32 **GND** to a free Uno **GND** first. If the TFT blocks the socket, stop and identify an accessible ground before proceeding. Never wedge a wire under a shield pin or identify ground by wire color alone.
 5. Connect **G27 → 220 Ω → 330 Ω → SCL**. SCL and A5 are the same electrical input on the Uno R3. Use one socket only. With USB on the left viewed from the component side, SCL is the outermost socket beside SDA on the digital row. Check the label. Use red-red-brown-gold and orange-orange-brown-gold in series. Insulate the joints. No resistor branch goes to ground. No 5V, VIN, SDA, RX or TX link.
-6. Seat the TFT squarely on the Uno with USB unplugged. Keep it outside the mask, with the USB plug exiting left. Support the board by its mounting holes and leave the glass, ribbon, USB socket and solder joints clear. Check the [carrier fit guide](mechanical/RD6-Uno-carrier/README.md) before mounting.
+6. Seat the TFT squarely on the Uno with USB unplugged. Keep it outside the mask, with the USB plug exiting left. Support the board by its mounting holes and leave the glass, ribbon, USB socket and solder joints clear. Check the [carrier fit guide](../../mechanical/RD6-Uno-carrier/README.md) before mounting.
 7. Power the Uno from its power bank first. Power the ESP32 via USB for the bench test. The data link uses Wi-Fi. A separate, suitable USB supply for the ESP32 is needed to remove its laptop power cable. On shutdown, unplug ESP32 USB first, then Uno power. Avoid operating either board alone with the signal attached.
 8. Join the printed **ARC-Eyes** network in Windows. It has no Internet. Keep automatic reconnection off if you want to use your normal network later. Run the test below, then the voice command.
 
-![Two connections and plug clearance](mechanical/RD6-Uno-carrier/ARC-wireless.svg)
+![Two connections and plug clearance](../../mechanical/RD6-Uno-carrier/ARC-wireless.svg)
 
 ## Commands in this folder
 

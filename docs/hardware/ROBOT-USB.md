@@ -6,9 +6,9 @@
 
 The RD6 firmware drives four direction inputs. It has no control of ENA or ENB. If the driver remains enabled while the ESP32 loses power, the inputs may no longer have defined levels. This is one possible explanation for the reversal. A software stop cannot keep an unpowered controller in charge. Have the lab check the actual driver, jumpers, power paths and common ground before any wheel power returns. For an L298N, both enables need a hardware default LOW through reset and controller power loss. The [L298 datasheet, pages 4 and 9](https://www.st.com/resource/en/datasheet/l298.pdf#page=9) specifies LOW to disable the bridges and for supply transitions. Verify that behavior with the motors disconnected and working test equipment. Do not short an enable strapped to 5 V to ground or confuse the enable links with the regulator jumper.
 
-**Laptop only** — Open [Start-TA-Demo.cmd](scripts/windows/Start-TA-Demo.cmd) and type `talk` or a question. Both can run with the robot fully unplugged. Ask “Who are you?” to hear “I'm ARC, the ECU robot.” The name is fixed locally. General questions go to Qwen. Say “goodbye” to end the conversation.
+**Laptop only** — Open [Start-TA-Demo.cmd](../../scripts/windows/Start-TA-Demo.cmd) and type `talk` or a question. Both can run with the robot fully unplugged. Ask “Who are you?” to hear “I'm ARC, the ECU robot.” The name is fixed locally. General questions go to Qwen. Say “goodbye” to end the conversation.
 
-**Visitor mode** — Close Serial Monitor and any other robot console. Keep the wheel and servo feeds physically disconnected and the ESP32 external V5 lead disconnected and insulated. Connect both the ESP32 and the Uno with its correctly seated TFT to laptop USB data ports. No jumper is needed between boards. Power only the verified sensor branch via its switched buck. Open [Start-Greeter.cmd](scripts/windows/Start-Greeter.cmd) and wait for **Ready**. This mode has no wheel or servo commands.
+**Visitor mode** — Close Serial Monitor and any other robot console. Keep the wheel and servo feeds physically disconnected and the ESP32 external V5 lead disconnected and insulated. Connect both the ESP32 and the Uno with its correctly seated TFT to laptop USB data ports. No jumper is needed between boards. Power only the verified sensor branch via its switched buck. Open [Start-Greeter.cmd](../../scripts/windows/Start-Greeter.cmd) and wait for **Ready**. This mode has no wheel or servo commands.
 
 The face starts directly with idle eyes. Blue is idle, green means the laptop mic is listening, amber means speech recognition or Qwen is processing and purple means the laptop is speaking. The Uno's test card is available on request only. Press Enter or Esc in the terminal to stop the greeter before unplugging the boards. Switch the sensor supply off first.
 
@@ -18,7 +18,7 @@ After 12 consecutive missing readings the two-board greeter requests a diagnosti
 
 Press **G** once without Enter at idle to test the greeting, eyes and audio. From the project directory, `scripts/windows/Start-Greeter.cmd test` gives the same single test on startup. Both return to automatic waiting after the conversation. A manual greeting does not verify proximity detection.
 
-For manual controls and local chat use [Start-TA-Demo.cmd](scripts/windows/Start-TA-Demo.cmd) instead. The laptop hosts local Qwen 3 4B Instruct, Whisper and Windows audio. RD6 runs on the main ESP32. The Uno draws the eyes.
+For manual controls and local chat use [Start-TA-Demo.cmd](../../scripts/windows/Start-TA-Demo.cmd) instead. The laptop hosts local Qwen 3 4B Instruct, Whisper and Windows audio. RD6 runs on the main ESP32. The Uno draws the eyes.
 
 ## Quick start
 
@@ -50,7 +50,7 @@ The mic is active only during the displayed listening intervals. Spoken question
 | ECHO | **G35** at the [divider junction](https://learn.adafruit.com/distance-measurement-ultrasound-hcsr04/connect-the-sensor). G34 is empty. Never apply raw 5 V ECHO to a GPIO. Leave the robot microphone SD disconnected. |
 | Head, left arm, right arm | G16, G32, G33 |
 | L298N IN1 through IN4 | G5, G17, G21, G22 in firmware. A is assumed left. Verify actual polarity and enable wiring on the lifted chassis. |
-| TFT | Separate Uno R3 with its own USB. The corrected shield connection passed three RGBW readbacks on COM8. [Check the prototype carrier](mechanical/RD6-Uno-carrier/README.md) before mounting. |
+| TFT | Separate Uno R3 with its own USB. The corrected shield connection passed three RGBW readbacks on COM8. [Check the prototype carrier](../../mechanical/RD6-Uno-carrier/README.md) before mounting. |
 
 For stationary sonar use, isolate the motor and servo power branches physically. After USB startup, switch on only the verified sensor feed. If the button also energizes a motion branch you cannot isolate, leave it off and use laptop-only `talk face`. Power the sensor down before disconnecting USB.
 
@@ -58,7 +58,7 @@ For stationary sonar use, isolate the motor and servo power branches physically.
 
 ## Fitting the face and speaker
 
-Only with the battery, external supplies and both USB cables disconnected, trace each old lead to its loose display end. The [old SPI sketch](firmware/Board-sketches/RobotDirect/RobotDirect.ino) assigns the following pins.
+Only with the battery, external supplies and both USB cables disconnected, trace each old lead to its loose display end. The [old SPI sketch](../../firmware/Board-sketches/RobotDirect/RobotDirect.ino) assigns the following pins.
 
 | Old OLED lead | Remove only the OLED wire from |
 | --- | --- |
@@ -71,7 +71,7 @@ Only with the battery, external supplies and both USB cables disconnected, trace
 
 Keep the shared ground, G14 trigger, protected G35 echo and motor and servo wires in place. Removing those five signal leads frees space. RD6 still drives those GPIOs LOW, so change the firmware before repurposing them.
 
-**TFT** — Keep the shield plugged into the Uno. Support the Uno on insulating standoffs, with the TFT facing out over the old opening. Secure the USB cable with slack for the neck, away from the sensor and joints. Check socket and solder clearance. The [mounting template](mechanical/RD6-Uno-carrier/fit-check.svg) and [carrier instructions](mechanical/RD6-Uno-carrier/README.md) are for an untested prototype. Check the printed 50 mm reference and the real hole pattern. Check the extra weight and clearance with the head supported and unpowered.
+**TFT** — Keep the shield plugged into the Uno. Support the Uno on insulating standoffs, with the TFT facing out over the old opening. Secure the USB cable with slack for the neck, away from the sensor and joints. Check socket and solder clearance. The [mounting template](../../mechanical/RD6-Uno-carrier/fit-check.svg) and [carrier instructions](../../mechanical/RD6-Uno-carrier/README.md) are for an untested prototype. Check the printed 50 mm reference and the real hole pattern. Check the extra weight and clearance with the head supported and unpowered.
 
 **Chest speaker** — The previous assembly notes identify a PAM8403 board. Confirm its label, input and output markings, and the 4 Ω, 3 W speaker rating before connecting anything. Follow the [module wiring diagram](https://www.farnell.com/datasheets/3216137.pdf#page=2) and [PAM8403 datasheet](https://catalog.tinytronics.nl/product_files/000054_PAM8403.pdf). For a single speaker on the right channel, use these connections.
 
@@ -82,20 +82,20 @@ Keep the shared ground, G14 trigger, protected G35 echo and motor and servo wire
 | Verified regulated 5 V and return on a branch isolated from motion power | Amplifier power +5 V and power GND |
 | Amplifier R+ and R− | Speaker + and − respectively |
 
-Neither speaker lead connects to ground. Keep both left outputs unconnected and insulated. Never join the two audio outputs. No ESP32 pins are needed. USB serial to the controllers carries no speaker audio. Use a labeled audio breakout, secure the cable, and keep the terminals insulated behind the chest grille. Use the matching [P05 and P08 parts](mechanical/README.md) only if the speaker fits. For a later isolated audio test, select the wired output in Windows, start muted and raise the volume gradually.
+Neither speaker lead connects to ground. Keep both left outputs unconnected and insulated. Never join the two audio outputs. No ESP32 pins are needed. USB serial to the controllers carries no speaker audio. Use a labeled audio breakout, secure the cable, and keep the terminals insulated behind the chest grille. Use the matching [P05 and P08 parts](../../mechanical/README.md) only if the speaker fits. For a later isolated audio test, select the wired output in Windows, start muted and raise the volume gradually.
 
 ## Motion checkout after the hardware fault is resolved
 
 Keep a physical cutoff in reach. Cut power at once if any joint or wheel moves without a command, binds, buzzes or the board resets. Software cannot guarantee pin states during reset or disconnect battery power. Switch motion power off before connecting, resetting or unplugging USB.
 
 - **Gestures** — With the wheels disconnected, use a tested joint with clearance and support. Follow the [unloaded servo check](SERVO-SHOWCASE.md). Type `unlock`, then `READY` once. `head`, `wave` and `left arm` each request 1.2 seconds of movement. Use `stop` before changing modes.
-- **Manual wheels** — Physically isolate the servo supply. Secure the chassis with wheels raised, fingers and cables clear. Check [driver wiring and independent cutoff](firmware/main-controller/README.md) including the [L298 enable inputs](https://www.st.com/resource/en/datasheet/l298.pdf). Type `wheels`, confirm `WHEELS`, then type one of `forward`, `backward`, `left` or `right`. Each requests a finite 240 ms pulse. These commands do not automatically brake for obstacles. Check each direction, wait at least one second between commands and cut power before adjusting wiring. After 60 seconds of inactivity a new direction requires unlocking again. `stop` locks both modes.
+- **Manual wheels** — Physically isolate the servo supply. Secure the chassis with wheels raised, fingers and cables clear. Check [driver wiring and independent cutoff](../../firmware/main-controller/README.md) including the [L298 enable inputs](https://www.st.com/resource/en/datasheet/l298.pdf). Type `wheels`, confirm `WHEELS`, then type one of `forward`, `backward`, `left` or `right`. Each requests a finite 240 ms pulse. These commands do not automatically brake for obstacles. Check each direction, wait at least one second between commands and cut power before adjusting wiring. After 60 seconds of inactivity a new direction requires unlocking again. `stop` locks both modes.
 - **Supervised automatic trial** — First confirm wheel polarity, stopping distance, sensor accuracy, startup behavior and reliable power. Check `preview` with motion power off. Only after these checks, use a clear, level test area with space on all sides, secured slack USB, no bystanders and no stairs or edges. Keep servo power off. From the locked prompt type `roam` and confirm `ROAM`. Any key requests an end to the trial. Use the physical cutoff immediately for unexpected motion. Never leave it running unattended.
 
 The laptop asks for three fresh, consistent front readings per decision. Below 60 cm, on inconsistent samples or with no valid echo, it stops. From 60 to under 100 cm it can pivot right, at most twice in total. At 100 cm or more it can step forward. The ESP32 independently checks a fresh echo before every automatic pulse. Each trial is limited to five 100 ms pulses and a 10-second decision deadline. There is no automatic reversing. These thresholds are conservative starting choices, not a measured stopping distance. A single front sensor cannot see the sides, rear or drops. The laptop and USB cable are required. Motion and listening run separately.
 
 ## Service
 
-Use [RobotUSB.ino](firmware/Board-sketches/RobotUSB/RobotUSB.ino) for the main board with ESP32 Dev Module, Arduino-ESP32 2.0.17 and 115200 baud. The USB status line must include `sonar=14/35`. The former RD4 and RD5 firmware have different capabilities and wiring. The original RD4 application, RD5 image and current `RobotUSB-G35.ino.bin` are stored on the demo laptop in `E:\ECU-Robot-Voice\ESP32-backups\before-ServoOnly-20261220-0343`. The older `RobotUSB.ino.bin` in that folder uses G34. Never restore an older sketch without reviewing the wiring first.
+Use [RobotUSB.ino](../../firmware/Board-sketches/RobotUSB/RobotUSB.ino) for the main board with ESP32 Dev Module, Arduino-ESP32 2.0.17 and 115200 baud. The USB status line must include `sonar=14/35`. The former RD4 and RD5 firmware have different capabilities and wiring. The original RD4 application, RD5 image and current `RobotUSB-G35.ino.bin` are stored on the demo laptop in `E:\ECU-Robot-Voice\ESP32-backups\before-ServoOnly-20261220-0343`. The older `RobotUSB.ino.bin` in that folder uses G34. Never restore an older sketch without reviewing the wiring first.
 
 Run the offline tests from the repository root with `python -B -m unittest discover -s pc/robot_voice -t .`. They use simulated USB and audio for hardware cases. Actual wheel direction, clearance, stability and final display fit require physical checks.

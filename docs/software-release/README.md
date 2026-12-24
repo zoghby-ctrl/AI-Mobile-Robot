@@ -1,6 +1,6 @@
 # Offline release guide
 
-[Release packages](release-manifest.md) · [Presenter notes](../software-demo/README.md) · [Hardware setup](../../START-HERE.md)
+[Release packages](release-manifest.md) · [Presenter notes](../software-demo/README.md) · [Hardware setup](../hardware/README.md)
 
 Use a complete checkout or extracted archive and Python 3.11+. Run the [three required checks](release-manifest.md#required-checks) before presenting. Then start the built-in simulator from the project root.
 

@@ -4,7 +4,7 @@ This temporary program runs on the original ESP32 in RAM and leaves the installe
 
 ## Connections
 
-Unplug USB and all external supplies before changing wires. Use the [rear connector diagram](../../../ROBOT-CHECK.md#if-the-oled-stays-black). On the blue ZJY_M242, orient the gold ribbon up with the printed back facing you and the connector on the right.
+Unplug USB and all external supplies before changing wires. Use the [rear connector diagram](../../../docs/hardware/ROBOT-CHECK.md#if-the-oled-stays-black). On the blue ZJY_M242, orient the gold ribbon up with the printed back facing you and the connector on the right.
 
 | OLED | Header location | Main ESP32 | Test function |
 | --- | --- | --- | --- |

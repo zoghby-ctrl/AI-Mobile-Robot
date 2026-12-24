@@ -57,7 +57,7 @@ The [intent parser](pc/intent/README.md) maps explicit actions to the [simulator
 > [!WARNING]
 > The wheels reversed unexpectedly when USB power was lost. Keep the battery, charger, motor and servo power physically disconnected. Leave the damaged ultrasonic sensor disconnected. Powered motion remains unverified.
 
-Use the [stationary display guide](SHOWCASE.md) and [connection sheet](ARC-CONNECTIONS.html) for the ArcEyes and RobotFaceUno configuration. The [Windows launcher guide](scripts/windows/README.md) separates this configuration from earlier RD6 and RobotDirect builds.
+See the [hardware setup guide](docs/hardware/README.md) for board revisions. Use the [stationary display guide](docs/hardware/SHOWCASE.md) and [connection sheet](docs/hardware/ARC-CONNECTIONS.html) for the ArcEyes and RobotFaceUno configuration. The [Windows launcher guide](scripts/windows/README.md) separates this configuration from earlier RD6 and RobotDirect builds.
 
 ## Verification
 

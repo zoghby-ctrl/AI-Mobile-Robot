@@ -7,11 +7,11 @@ For the offline simulator, open [Start-demo.cmd](../../Start-demo.cmd) in the re
 
 | Configuration | Scripts | Reference |
 | --- | --- | --- |
-| Stationary Uno display | `ARC-TA.cmd` | [Battery-free setup](../../SHOWCASE.md) |
-| Laptop with Ollama | `Start-Instruct.cmd` | [Local model](../../START-HERE.md) |
-| ArcEyes wireless | `Pair-ARC-WiFi.cmd`, `Start-ARC-WiFi.cmd`, `Talk-ARC-WiFi.cmd`, `Start-ARC-Auto.cmd` | [Wireless modes](../../ARC-WIFI.md) |
-| RD6 USB | `Start-TA-Demo.cmd`, `Start-Greeter.cmd` | [RD6 guide](../../ROBOT-USB.md) |
-| RobotDirect | `Start-Robot.cmd`, `Start-Robot-WiFi.cmd`, `Start-Robot-USB.cmd` | [Controller setup](../../ROBOT-CHECK.md) |
-| Motion references | `Start-Servos.cmd`, `Start-Showcase.cmd`, `ARC-Finale.cmd` | [Servo configurations](../../SERVO-SHOWCASE.md) and [finale](../../ARC-WIFI.md) |
+| Stationary Uno display | `ARC-TA.cmd` | [Battery-free setup](../../docs/hardware/SHOWCASE.md) |
+| Laptop with Ollama | `Start-Instruct.cmd` | [Local model](../../docs/hardware/README.md) |
+| ArcEyes wireless | `Pair-ARC-WiFi.cmd`, `Start-ARC-WiFi.cmd`, `Talk-ARC-WiFi.cmd`, `Start-ARC-Auto.cmd` | [Wireless modes](../../docs/hardware/ARC-WIFI.md) |
+| RD6 USB | `Start-TA-Demo.cmd`, `Start-Greeter.cmd` | [RD6 guide](../../docs/hardware/ROBOT-USB.md) |
+| RobotDirect | `Start-Robot.cmd`, `Start-Robot-WiFi.cmd`, `Start-Robot-USB.cmd` | [Controller setup](../../docs/hardware/ROBOT-CHECK.md) |
+| Motion references | `Start-Servos.cmd`, `Start-Showcase.cmd`, `ARC-Finale.cmd` | [Servo configurations](../../docs/hardware/SERVO-SHOWCASE.md) and [finale](../../docs/hardware/ARC-WIFI.md) |
 
 The v1.0.0 source archive predates this folder. Its hardware scripts are at the repository root.

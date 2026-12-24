@@ -29,6 +29,6 @@ For the [strict regression suite](../../pc/qa/final_round/README.md), use a clea
 
 ## Hardware limitations
 
-The wheels reversed unexpectedly on USB loss. Keep battery, charger, motor and servo power disconnected. Leave the damaged ultrasonic sensor disconnected. Use the [stationary configuration](../../SHOWCASE.md). The hardware files are engineering references. Host tests do not establish physical safety, electrical performance or fit.
+The wheels reversed unexpectedly on USB loss. Keep battery, charger, motor and servo power disconnected. Leave the damaged ultrasonic sensor disconnected. Use the [stationary configuration](../hardware/SHOWCASE.md). The hardware files are engineering references. Host tests do not establish physical safety, electrical performance or fit.
 
 Optional speech models, recordings, credentials and toolchains are excluded. See the [license](../../LICENSE) and the notices shipped with the fonts and camera code.

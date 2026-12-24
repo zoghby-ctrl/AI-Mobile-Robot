@@ -131,7 +131,7 @@ p(36,501,"One program may own the port at a time. With servo power off and volum
 box(36,539,523,45,ink,5)
 t(49,557,"py -3 -m pip install pyserial",10.1,"M",white)
 t(49,573,"py -3 Optional-PC\\ListenCheck.py COM5",10.1,"M",white)
-p(36,603,"For offline AI on the team laptop, start Ollama and run Start-Robot-USB.cmd --port COM5 from the project root. The INMP441 sends five-second clips over USB. Whisper transcribes them. Reviewed replies or Qwen Instruct answer. Laptop speech feeds the amplifier. Ctrl+C ends the session. Generated text cannot drive servos.",518,9.7,"R",ink,13)
+p(36,603,"For offline AI on the team laptop, start Ollama and run scripts/windows/Start-Robot-USB.cmd --port COM5 from the project root. The INMP441 sends five-second clips over USB. Whisper transcribes them. Reviewed replies or Qwen Instruct answer. Laptop speech feeds the amplifier. Ctrl+C ends the session. Generated text cannot drive servos.",518,9.7,"R",ink,13)
 h(672,"Record before handover")
 t(36,692,"DevKit / port  _____________________    OLED mode  ___________    Servo rail under load  ______ V",9.6)
 t(36,712,"LM2596 under load  ______ V     Four centres checked  _____     Mic / audio  _____     Initials  ______",9.6)

@@ -3,7 +3,7 @@
 ## Battery-free TA demo
 
 1. Keep the battery and charger physically disconnected, the main switch off and V5 isolated. Leave all wheel and servo power disconnected. Leave the driver installed. Use the existing two laptop USB cables for the linked boards. Power the Uno first, ESP32 second. If moving wires, disconnect all power first.
-2. Leave other robot terminals and Serial Monitor closed. Double-click [ARC-TA.cmd](ARC-TA.cmd). It only opens the known Uno display, with laptop eyes as a fallback. Leave the laptop on its usual network. Local Qwen, Whisper and speech run on this laptop.
+2. Leave other robot terminals and Serial Monitor closed. Double-click [ARC-TA.cmd](scripts/windows/ARC-TA.cmd). It only opens the known Uno display, with laptop eyes as a fallback. Leave the laptop on its usual network. Local Qwen, Whisper and speech run on this laptop.
 3. At the prompt, press Enter. After the greeting, ask “Who are you?” when the eyes go green. Ask “How does an ultrasonic sensor measure distance?” on the next green turn. Amber means thinking, purple means speaking and blue means idle.
 4. Say “goodbye” to return to the prompt. You can type a question instead if the room is noisy. Press Enter for a fresh conversation. Type Q to quit.
 5. With the battery and charger still disconnected, unplug the ESP32 first and the Uno second. Keep the motor driver unpowered.
@@ -18,13 +18,13 @@ For an L298N, both enable inputs must default LOW independently of firmware. A t
 
 ## Earlier Wi-Fi and USB procedures
 
-**The main ESP32 now runs [stationary Wi-Fi eyes](ARC-WIFI.md).** Keep wheel and servo power disconnected. After wiring and pairing, open [Start-ARC-WiFi.cmd](Start-ARC-WiFi.cmd) to check the colors and [Talk-ARC-WiFi.cmd](Talk-ARC-WiFi.cmd) to demonstrate voice and eyes. The older two-board instructions below apply to RD4.
+**The main ESP32 now runs [stationary Wi-Fi eyes](ARC-WIFI.md).** Keep wheel and servo power disconnected. After wiring and pairing, open [Start-ARC-WiFi.cmd](scripts/windows/Start-ARC-WiFi.cmd) to check the colors and [Talk-ARC-WiFi.cmd](scripts/windows/Talk-ARC-WiFi.cmd) to demonstrate voice and eyes. The older two-board instructions below apply to RD4.
 
 The laptop-only [face preview](Robot-Face-Backup.html) works with all hardware powered off. Open it in a browser and press **F** for full screen. Keys **1** through **4** select idle, listening, thinking and speaking. **5** cycles them. This preview runs the same 96 frames locally and sends no commands to either board.
 
-**Current hardware checks** — The corrected TFT connection stayed online on COM8. Red, green, blue and white read back as F800, 07E0, 001F and FFFF. The face was visible. Use `talk face` in Start-TA-Demo.cmd for a stationary demonstration with the Uno alone. Keep servo and wheel power disconnected for this test.
+**Current hardware checks** — The corrected TFT connection stayed online on COM8. Red, green, blue and white read back as F800, 07E0, 001F and FFFF. The face was visible. Use `talk face` in scripts/windows/Start-TA-Demo.cmd for a stationary demonstration with the Uno alone. Keep servo and wheel power disconnected for this test.
 
-Run [Start-Showcase.cmd](Start-Showcase.cmd) on the demo laptop. Close Serial Monitor and other robot consoles first. The launcher works offline. It detects the Arduino Uno and main ESP32 separately, and it can start with either board by itself. Restart the launcher after adding a board.
+Run [Start-Showcase.cmd](scripts/windows/Start-Showcase.cmd) on the demo laptop. Close Serial Monitor and other robot consoles first. The launcher works offline. It detects the Arduino Uno and main ESP32 separately, and it can start with either board by itself. Restart the launcher after adding a board.
 
 ## Before the demonstration
 

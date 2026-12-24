@@ -15,6 +15,6 @@ Use the [wiring and checkout PDF](firmware/main-controller/ECU-Wiring-Direct.pdf
 
 ## Connect the laptop
 
-After [Windows voice setup](pc/robot_voice/README.md), install Ollama and run `ollama pull qwen3:4b-instruct-2507-q4_K_M` once. Set Windows playback to the connected amplifier. From the project root run `.\Start-Robot-USB.cmd --port COM5` with the actual DevKit port. Speak after each prompt. Ctrl+C stops the session. Three empty or failed clips also end it.
+After [Windows voice setup](pc/robot_voice/README.md), install Ollama and run `ollama pull qwen3:4b-instruct-2507-q4_K_M` once. Set Windows playback to the connected amplifier. From the project root run `scripts/windows/Start-Robot-USB.cmd --port COM5` with the actual DevKit port. Speak after each prompt. Ctrl+C stops the session. Three empty or failed clips also end it.
 
-For a laptop-only rehearsal use [Start-Instruct.cmd](Start-Instruct.cmd) on port 8011. Project prompts use reviewed answers. Open questions use local Qwen Instruct and can contain mistakes. Model replies never control servos.
+For a laptop-only rehearsal use [Start-Instruct.cmd](scripts/windows/Start-Instruct.cmd) on port 8011. Project prompts use reviewed answers. Open questions use local Qwen Instruct and can contain mistakes. Model replies never control servos.

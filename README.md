@@ -1,78 +1,67 @@
-# ARC | ECU Robot Lab
+<p align="center">
+  <img src="docs/arc.jpg" width="100%" alt="ARC AI Mobile Robot, a four-wheel robot with an expressive display">
+</p>
 
-ARC is a bilingual mobile robot project at Egyptian Chinese University. Explore the 3D simulator in English or Egyptian Arabic, or use the ESP32 and Arduino Uno for a stationary presentation.
+<p align="center">
+  <a href="https://github.com/zoghby-ctrl/AI-Mobile-Robot/releases/latest"><img src="https://img.shields.io/github/v/release/zoghby-ctrl/AI-Mobile-Robot?color=eb641d" alt="Latest release"></a>
+  <a href="https://github.com/zoghby-ctrl/AI-Mobile-Robot/actions/workflows/offline-regression.yml"><img src="https://github.com/zoghby-ctrl/AI-Mobile-Robot/actions/workflows/offline-regression.yml/badge.svg" alt="Offline regression"></a>
+  <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.11%2B-3776ab" alt="Python 3.11 or newer"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-287d52" alt="MIT license"></a>
+</p>
 
-**Hardware warning**
-The wheels reversed unexpectedly when USB power was lost. For presentations, disconnect the battery, charger, motor power and servo power. Leave the damaged ultrasonic sensor disconnected.
+<p align="center">
+  <a href="https://ecu-robot-lab.zoghby2007.workers.dev/"><strong>Try the live demo</strong></a> ·
+  <a href="https://github.com/zoghby-ctrl/AI-Mobile-Robot/releases/latest">Downloads</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="scripts/windows/README.md">Windows launchers</a>
+</p>
 
-| Goal | Start here |
-| --- | --- |
-| Try the simulator | [Live demo](https://ecu-robot-lab.zoghby2007.workers.dev/) or [run locally](#run-the-demo) |
-| Present with the Uno display | [Stationary setup](SHOWCASE.md) and [ARC-TA.cmd](ARC-TA.cmd) |
-| Check the wiring | [Connection sheet](ARC-CONNECTIONS.html) and [firmware guide](firmware/README.md) |
-| Review the motion finale | [ArcEyes firmware and limitations](ARC-WIFI.md) |
-| Maintain an older build | [RD6 USB](ROBOT-USB.md) or [RobotDirect 04](ROBOT-CHECK.md) |
+# ARC AI Mobile Robot
 
-[Download v1.0.0](https://github.com/zoghby-ctrl/AI-Mobile-Robot/releases/tag/v1.0.0) | [Setup](START-HERE.md) | [Release guide](docs/software-release/release-manifest.md)
+ARC is an open-source robotics project from Egyptian Chinese University. Ask a question in English or Egyptian Arabic, trigger a gesture, or inspect the robot's components in an interactive 3D model. The browser simulator works offline with Python's standard library.
 
-![Robot Lab with the white, orange and black assembly, Arabic prompts and live simulator telemetry](docs/software-release/robot-lab.png)
+## Quickstart
 
-[RobotDirect firmware](firmware/Board-sketches/RobotDirect/RobotDirect.ino) · [Wiring and checkout PDF](firmware/main-controller/ECU-Wiring-Direct.pdf) · [Separate camera setup](firmware/camera-node/README.md)
-
-## Run the demo
-
-The [hosted demo](https://ecu-robot-lab.zoghby2007.workers.dev/) opens without installation. For **offline typing**, use Python 3.11+ and a current browser. From the repository root, run
+Download and extract the [offline demo](https://github.com/zoghby-ctrl/AI-Mobile-Robot/releases/download/v1.0.0/ARC-1.0.0-demo.zip), or clone the repository. With Python 3.11 or newer, run this command from the project directory.
 
 ```sh
 python -m pc.demo --open
 ```
 
-On Windows you can also double-click [Start-demo.cmd](Start-demo.cmd). Keep the terminal open while using [localhost:8008](http://127.0.0.1:8008/). If the port is busy, add `--port 8010`. Press Ctrl+C to exit. The typed demo includes its own fonts, mesh, fallback image and answers. It needs no extra packages, API key or hardware.
+On Windows, double-click [Start-demo.cmd](Start-demo.cmd). Open [localhost:8008](http://127.0.0.1:8008/) if the browser stays closed. Use `--port 8010` if the port is busy. Press Ctrl+C to stop.
 
-### Try a one-minute rehearsal
-
-| Choose or type | Watch for |
+| Try this | What to look for |
 | --- | --- |
-| **حرك يدك** · **Move your hand** | The arm waves. Wheel speed stays at 0.00 m/s. |
-| **ابتسم** · **Smile** | The expression changes to Happy. Try the other [face frames](docs/software-release/expressions.svg). |
-| **Presentation** → **قدم المشروع** · **Present the project** | Switch between **AR** and **EN** to hear or read the introduction. |
-| **Project** → **Camera** | The 3D view zooms to the ESP32-CAM lens. Choose **3D** to return. |
-| **Guided rehearsal** → **Rehearse link loss** | Speed briefly reaches 0.12 m/s. After **Heartbeat lost**, select **Reconnect**. The wheels stay stopped. |
+| Type **Move your hand** or **حرك يدك** | ARC waves while the wheel speed stays at zero. |
+| Type **Smile** or **ابتسم** | The display switches to a happy expression. |
+| Choose **Parts** and select the camera | Orbit the model and inspect the ESP32-CAM installation. |
+| Choose **Guided rehearsal → Rehearse link loss** | The simulator stops on heartbeat loss. Reconnecting leaves the wheels stopped. |
 
-Drag to rotate the model. Use **Request path** to see how the app handled a message. **Stop** ends voice capture and stops the simulator. For more examples, see the [demo guide](pc/demo/README.md) and [recovery walkthrough](docs/software-release/README.md).
+![Browser simulator with Arabic prompts, the robot assembly and telemetry](docs/software-release/robot-lab.png)
 
-### Choose how to talk
+## System overview
 
-| Mode | Microphone and processing |
+The [intent parser](pc/intent/README.md) maps explicit actions to the [simulator](pc/simulator/README.md). Questions use [prepared answers](pc/robot_voice/knowledge.py) or an optional local model through Ollama. Generated replies cannot issue drive commands.
+
+| Area | Resources |
 | --- | --- |
-| [Hosted browser](pc/demo/site/README.md) | With permission, the browser sends clips of up to eight seconds to Cloudflare for transcription. Each tab runs its own simulator. |
-| [Local browser on Windows](pc/robot_voice/README.md) | Run [Setup-once.cmd](pc/robot_voice/Setup-once.cmd) online, then [Start-demo.cmd](Start-demo.cmd). Whisper transcribes on the laptop. Without local Whisper, optional browser dictation may use a provider after confirmation. |
-| [USB voice console](pc/robot_voice/README.md#present-without-wi-fi) | The DevKit microphone supplies audio to the laptop. Close other serial clients first. Try `python -m pc.robot_voice --text-only --facts` without hardware. |
+| Interaction | [Browser controls](pc/demo/README.md) · [Voice setup](pc/robot_voice/README.md) · [Face expressions](docs/software-release/expressions.svg) |
+| Simulation | [Protocol v1](protocols/README.md) · [Telemetry dashboard](pc/dashboard/README.md) · [Recovery guide](docs/software-release/README.md) |
+| Embedded systems | [ESP32 and Uno firmware](firmware/README.md) · [Camera node](firmware/camera-node/README.md) · [Vision tools](pc/vision/README.md) |
+| Mechanical design | [Blender assembly](mechanical/cad/README.md) · [22 STL designs](mechanical/3D-Print-Set) · [Model pipeline](tools/model/README.md) |
 
-On the hosted site or a voice-enabled laptop, **Start talking** sends each turn automatically. Wait for **Listening** between questions. **End chat** releases the microphone. To review a transcript first, pick **AR** or **EN** and use the small microphone.
+**Voice privacy** — The hosted microphone sends clips to Cloudflare for transcription after permission. For local transcription, follow the [Windows Whisper setup](pc/robot_voice/README.md). Typed offline interaction needs no microphone or API key.
 
-## Study guides and demo voices
+## Physical prototype
 
-[Wiring and FTDI upload](docs/study/Robot-wiring.pdf) · [Compare the two Egyptian voices](https://ecu-robot-lab.zoghby2007.workers.dev/#voices) · [3D PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-3D.pptx) · [Animated PowerPoint](https://ecu-robot-lab.zoghby2007.workers.dev/ECU-Robot-Lab-Animated.pptx)
+> [!WARNING]
+> The wheels reversed unexpectedly when USB power was lost. Keep the battery, charger, motor and servo power physically disconnected. Leave the damaged ultrasonic sensor disconnected. Powered motion remains unverified.
 
-## How it works
+Use the [stationary display guide](SHOWCASE.md) and [connection sheet](ARC-CONNECTIONS.html) for the ArcEyes and RobotFaceUno configuration. The [Windows launcher guide](scripts/windows/README.md) separates this configuration from earlier RD6 and RobotDirect builds.
 
-The [intent parser](pc/intent/README.md) matches explicit actions. Questions go to [prepared project answers](pc/robot_voice/knowledge.py). Optional local MiniLM ranks English questions by meaning. A reply cannot issue a drive command. See the [architecture](docs/architecture.md) and [laptop modules](pc/README.md).
+## Verification
 
-**The browser simulator runs without hardware.** Separate firmware and bench utilities can drive physical actuators. Keep the bench prototype stationary with wheel motors disconnected. The ESP32-WROOM DevKit handles the display, microphone, range sensor and servos. A separate ESP32-CAM serves video. Physical fit, power and actuator travel still need bench checks.
-
-| Work area | Resources |
-| --- | --- |
-| Simulator and status | [Standalone simulator](pc/simulator/README.md) · [Dashboard](pc/dashboard/README.md) · [Protocol v1](protocols/README.md) |
-| Electronics and faces | [Board sketches and pin map](firmware/README.md) · [C++17 face preview](firmware/main-controller/expressions/README.md) |
-| Assembly and fabrication | [Blender assembly](mechanical/cad/Robot-assembly.blend) · [22 STL designs and print order](mechanical/README.md) · [Rebuild the browser model](tools/model/README.md) |
-| Vision and speech | [Synthetic vision recovery](pc/vision/README.md) · [Voice adapters](pc/voice/README.md) · [Offline search](pc/robot_voice/README.md) |
-
-The demo describes a **37-piece color kit**. The [print quote](mechanical/3D-Print-Set/PRINT-ORDER.csv) counts **55 pieces** including extra rails and spacers. Confirm quantities before printing.
-
-## Verify a checkout
-
-Run these quick checks from the project root with Python alone.
+Run the following hardware-free checks from a full checkout.
 
 ```sh
 python tools/preflight/check.py
@@ -80,8 +69,8 @@ python -m pc.demo_scenarios.validate
 python pc/qa/blackbox_check.py --use-fixture
 ```
 
-Expect a free port, eight verified scenarios and six passing simulator checks. The [full regression](pc/qa/final_round/README.md) also exercises real loopback services, the hosted build with synthetic audio, C++ host targets and print files. The [release manifest](docs/software-release/release-manifest.md) lists the packages and verification steps.
+The [full regression suite](pc/qa/final_round/README.md) also checks loopback services, the hosted build, C++ host targets and print files. See the [release guide](docs/software-release/release-manifest.md) for package contents and checksum verification.
 
 ## License
 
-The project's original software and associated documentation are available under the [MIT License](LICENSE). Third-party code, fonts, models and other assets retain their respective licenses. See the [camera license](firmware/Board-sketches/RobotCamera/LICENSE-APACHE-2.0.txt) for the Apache 2.0 terms.
+Original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party components retain their respective terms, including the [camera code](firmware/Board-sketches/RobotCamera/LICENSE-APACHE-2.0.txt), [Manrope](pc/demo/web/fonts/manrope-license.txt) and [IBM Plex](pc/demo/web/fonts/plex-license.txt).
